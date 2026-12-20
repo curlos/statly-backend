@@ -1,111 +1,31 @@
-# Statly Backend API
+# Statly Backend
 
-> RESTful API powering the Statly productivity tracking platform
+The Express API behind [Statly](https://github.com/curlos/statly), a web app that works alongside TickTick, turning your focus and task history into searchable records, detailed stats, medals and daily goal rings.
 
----
+[Frontend repo](https://github.com/curlos/statly) · [Live demo](https://statly-pi.vercel.app/demo) · [Case study](https://www.carlosdmartinez.com/projects/statly)
 
-## About
+## What it does
 
-The **Statly Backend** is a production-grade Node.js/Express API powering the Statly productivity analytics platform. Built with advanced MongoDB patterns, complex timezone-aware algorithms, and ML integration, it transforms multi-source productivity data into actionable insights. Deployed as serverless functions on Vercel with TypeScript for type safety, the backend handles everything from real-time analytics and intelligent data processing to distributed sync operations and sentiment analysis.
+- **TickTick sync:** pulls focus records, tasks and projects from TickTick's unofficial web API using the user's session cookie, which is stored with AES-256-GCM encryption and never sent back to the browser. Each sync updates records that are already saved instead of adding them again, so syncing as often as you like never saves the same session twice, and a lock stops two syncs from running at once.
+- **Stats in the database:** totals, breakdowns, rankings, streaks and heatmap data computed with MongoDB aggregation pipelines, with filtering and pagination done in the query.
+- **Emotion tagging:** sends focus notes in batches to a Python service ([emotion-analyzer](https://huggingface.co/spaces/curlos/emotion-analyzer), FastAPI + a Hugging Face model) and stores the emotion on each record.
+- **Accounts and guest mode:** JWT authentication, bcrypt password hashing and account deletion. Guest tokens are read-only, and the demo data's dates are shifted to stay current inside a MongoDB transaction, so several guests arriving at once can't corrupt it.
 
----
+68 REST endpoints across focus records, tasks, projects, stats, streaks, sync, import, settings and users.
 
-## Tech Stack
+## Technical challenges
 
-- **Node.js** + **TypeScript** + **Express.js 4** - Server runtime and web framework
-- **MongoDB** with **Mongoose 8** - NoSQL document database and ODM
-- **JWT** + **bcryptjs** - Stateless authentication and password hashing
-- **Cloudinary** - Image upload and management
-- **Vercel** - Serverless deployment platform
-- **MongoDB Atlas** - Cloud database hosting
+**From 13 seconds to under 1 second.** Records moved from one JSON document per type (8.7 MB for tasks, over half of MongoDB's 16 MB limit) to one document per record, indexed by user and date, with filtering, pagination and totals done in the database.
 
----
+**A day with different hours in production.** The same day showed 9h05m locally and 7h17m in production, because the server runs in UTC. Every day boundary is now computed in the user's time zone, and sessions that cross midnight are split between the two days inside the MongoDB aggregation pipeline.
 
-## Key Features
+**Accounts can't touch each other's data.** A second account's import silently took over the first account's records, because upserts matched on TickTick ID alone. Records are now unique per user ID plus TickTick ID, and schema middleware rejects any find or update query that's missing a user ID.
 
-**Serverless Architecture**
-- Deployed on Vercel with automatic scaling
-- Cold start optimization for serverless functions
-- Environment-based configuration management
+## How it's built
 
-**TickTick Integration**
-- Secure, read-only data synchronization
-- Focus time record import and processing
-- Task and project data mapping
-- Incremental sync for efficiency
+- **API:** Node.js, Express, TypeScript, JWT auth
+- **Database:** MongoDB Atlas
+- **Images:** Cloudinary
+- **Testing:** 80+ tests with Node's built-in test runner, against a real MongoDB replica set
 
-**Authentication & Security**
-- JWT-based stateless authentication
-- Bcrypt password hashing (10 salt rounds)
-- HTTPS encryption for all data transmission
-- Protected routes with middleware
-
-**Real-Time Analytics**
-- On-demand statistics calculation
-- MongoDB aggregation pipeline optimization
-- Calendar heatmap data generation
-- Multiple time range support (day/week/month/year)
-
-**Image Management**
-- Cloudinary integration for user uploads
-- Image optimization and transformation
-- Secure upload handling with Multer
-- CDN delivery for performance
-
----
-
-## Advanced Features
-
-**Data Architecture**
-- Mongoose discriminator pattern for multi-source data normalization
-- Compound indexing strategy with userId-first optimization
-- Service layer architecture (Route → Controller → Service → Utils → Models)
-
-**Complex Algorithms**
-- Multi-ring streak calculation with timezone awareness and grace periods
-- Midnight-crossing focus record splitting with duration attribution
-- Batched bulk operations with MongoDB 16MB BSON limit handling
-
-**Integrations & Performance**
-- HuggingFace sentiment analysis for emotion detection
-- Distributed sync lock mechanism for concurrent operation prevention
-- Parallel aggregation pipelines using $facet for single-roundtrip queries
-
----
-
-## Architecture
-
-**Deployment**
-- Serverless functions on Vercel with automatic scaling
-- MongoDB Atlas for cloud database hosting with replica sets
-- Connection pooling for database efficiency
-
-**API Design**
-- RESTful principles with JSON request/response
-- Modular code organization (routes/controllers/models/middleware)
-- Consistent error handling and HTTP status codes
-- CORS configuration for cross-origin access
-
-**Code Structure**
-```
-statly-backend/
-├── src/
-│   ├── models/         # Mongoose schemas and models
-│   ├── routes/         # Express route definitions
-│   ├── middleware/     # Auth, validation, error handling
-│   ├── controllers/    # Business logic and handlers
-│   ├── utils/          # Helper functions and utilities
-│   └── app.ts          # Express app configuration
-├── api/                # Vercel serverless entry point
-└── scripts/            # Utility and maintenance scripts
-```
-
----
-
-## Related Projects
-
-- **[Statly Frontend](https://github.com/curlos/statly)** - React-based web application
-
----
-
-Built with Node.js, Express, and MongoDB for scalable, serverless productivity tracking.
+The API runs as a serverless function on Vercel.

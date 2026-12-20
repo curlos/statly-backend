@@ -1,6 +1,7 @@
 import express from 'express';
 import { Types } from 'mongoose';
 import { CustomRequest } from '../interfaces/CustomRequest';
+import { ownerOnly } from '../middleware/ownerOnly';
 import { verifyToken } from '../middleware/verifyToken';
 import ApiCallStatus from '../models/ApiCallStatusModel';
 import { ProjectTickTick, IProjectTickTick } from '../models/ProjectModel';
@@ -115,7 +116,7 @@ router.post('/ticktick/tasks-from-archived-projects', verifyToken, async (req: C
 	}
 });
 
-router.post('/todoist/tasks', verifyToken, async (req: CustomRequest, res) => {
+router.post('/todoist/tasks', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const result = await syncTodoistTasks(req.user!.userId);
 		res.status(200).json(result);
@@ -146,7 +147,7 @@ router.post(
 	})
 );
 
-router.post('/todoist/projects', verifyToken, async (req: CustomRequest, res) => {
+router.post('/todoist/projects', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const result = await syncTodoistProjects(req.user!.userId);
 		res.status(200).json(result);
@@ -157,7 +158,7 @@ router.post('/todoist/projects', verifyToken, async (req: CustomRequest, res) =>
 	}
 });
 
-router.post('/session/projects', verifyToken, async (req: CustomRequest, res) => {
+router.post('/session/projects', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const result = await syncSessionProjects(req.user!.userId);
 		res.status(200).json(result);
@@ -285,7 +286,7 @@ router.post(
 	})
 );
 
-router.post('/be-focused/focus-records', verifyToken, async (req: CustomRequest, res) => {
+router.post('/be-focused/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const userId = req.user!.userId;
 		// Get timezone from request body (defaults to UTC)
@@ -299,7 +300,7 @@ router.post('/be-focused/focus-records', verifyToken, async (req: CustomRequest,
 	}
 });
 
-router.post('/forest/focus-records', verifyToken, async (req: CustomRequest, res) => {
+router.post('/forest/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const userId = req.user!.userId;
 		// Get timezone from request body (defaults to UTC)
@@ -313,7 +314,7 @@ router.post('/forest/focus-records', verifyToken, async (req: CustomRequest, res
 	}
 });
 
-router.post('/tide/focus-records', verifyToken, async (req: CustomRequest, res) => {
+router.post('/tide/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const userId = req.user!.userId;
 		// Get timezone from request body (defaults to UTC)
@@ -327,7 +328,7 @@ router.post('/tide/focus-records', verifyToken, async (req: CustomRequest, res) 
 	}
 });
 
-router.post('/session/focus-records', verifyToken, async (req: CustomRequest, res) => {
+router.post('/session/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
 	try {
 		const userId = req.user!.userId;
 		// Get timezone from request body (defaults to UTC)
@@ -341,52 +342,57 @@ router.post('/session/focus-records', verifyToken, async (req: CustomRequest, re
 	}
 });
 
-router.post('/old-focus-apps/focus-records-tasks-and-projects', verifyToken, async (req: CustomRequest, res) => {
-	try {
-		const userId = req.user!.userId;
-		// Get timezone from request body (required)
-		const timezone = req.body.timezone;
+router.post(
+	'/old-focus-apps/focus-records-tasks-and-projects',
+	verifyToken,
+	ownerOnly,
+	async (req: CustomRequest, res) => {
+		try {
+			const userId = req.user!.userId;
+			// Get timezone from request body (required)
+			const timezone = req.body.timezone;
 
-		if (!timezone) {
-			return res.status(400).json({
-				message: 'timezone is required',
+			if (!timezone) {
+				return res.status(400).json({
+					message: 'timezone is required',
+				});
+			}
+
+			// Run all old focus app sync operations in parallel, including Todoist tasks/projects and Session projects
+			const [
+				beFocusedResult,
+				forestResult,
+				tideResult,
+				sessionResult,
+				todoistTasksResult,
+				todoistProjectsResult,
+				sessionProjectsResult,
+			] = await Promise.all([
+				syncBeFocusedFocusRecords(userId, timezone),
+				syncForestFocusRecords(userId, timezone),
+				syncTideFocusRecords(userId, timezone),
+				syncSessionFocusRecords(userId, timezone),
+				syncTodoistTasks(userId),
+				syncTodoistProjects(userId),
+				syncSessionProjects(userId),
+			]);
+
+			res.status(200).json({
+				message: 'All old focus apps synced successfully',
+				beFocused: beFocusedResult,
+				forest: forestResult,
+				tide: tideResult,
+				session: sessionResult,
+				todoistTasks: todoistTasksResult,
+				todoistProjects: todoistProjectsResult,
+				sessionProjects: sessionProjectsResult,
+			});
+		} catch (error) {
+			res.status(500).json({
+				message: error instanceof Error ? error.message : 'An error occurred syncing old focus apps.',
 			});
 		}
-
-		// Run all old focus app sync operations in parallel, including Todoist tasks/projects and Session projects
-		const [
-			beFocusedResult,
-			forestResult,
-			tideResult,
-			sessionResult,
-			todoistTasksResult,
-			todoistProjectsResult,
-			sessionProjectsResult,
-		] = await Promise.all([
-			syncBeFocusedFocusRecords(userId, timezone),
-			syncForestFocusRecords(userId, timezone),
-			syncTideFocusRecords(userId, timezone),
-			syncSessionFocusRecords(userId, timezone),
-			syncTodoistTasks(userId),
-			syncTodoistProjects(userId),
-			syncSessionProjects(userId),
-		]);
-
-		res.status(200).json({
-			message: 'All old focus apps synced successfully',
-			beFocused: beFocusedResult,
-			forest: forestResult,
-			tide: tideResult,
-			session: sessionResult,
-			todoistTasks: todoistTasksResult,
-			todoistProjects: todoistProjectsResult,
-			sessionProjects: sessionProjectsResult,
-		});
-	} catch (error) {
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing old focus apps.',
-		});
 	}
-});
+);
 
 export default router;
