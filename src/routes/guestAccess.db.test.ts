@@ -15,15 +15,8 @@ const SECRET = 'test-secret';
 const DAY = 24 * 60 * 60 * 1000;
 const RINGS_HEADER = 'x-guest-focus-goal-rings';
 
-let connected = false;
 let server: Server;
 let baseUrl = '';
-const hasDb = (t: { skip: (message?: string) => void }) => {
-	if (!connected) {
-		t.skip('MongoDB is not running');
-	}
-	return connected;
-};
 
 const makeRing = (id: string, goalSeconds: number, isActive = true) => ({
 	id,
@@ -102,10 +95,7 @@ describe('guest mode on the server', () => {
 		// Stops the app from connecting to the real database and listening on its port
 		process.env.VERCEL = '1';
 
-		connected = await connectTestDb();
-		if (!connected) {
-			return;
-		}
+		await connectTestDb();
 
 		const { default: app } = await import('../app');
 		server = app.listen(0);
@@ -114,26 +104,20 @@ describe('guest mode on the server', () => {
 
 	after(async () => {
 		server?.close();
-		if (connected) {
-			await disconnectTestDb();
-		}
+		await disconnectTestDb();
 	});
 
 	beforeEach(async () => {
-		if (connected) {
-			await clearTestDb();
-		}
+		await clearTestDb();
 	});
 
 	describe('logging in as a guest', () => {
-		test('is refused when there is no demo account', async (t) => {
-			if (!hasDb(t)) return;
+		test('is refused when there is no demo account', async () => {
 			const { status } = await call('POST', '/users/guest');
 			assert.strictEqual(status, 404);
 		});
 
-		test('gives a 24 hour guest token for the demo account without leaking the password', async (t) => {
-			if (!hasDb(t)) return;
+		test('gives a 24 hour guest token for the demo account without leaking the password', async () => {
 			const demo = await createDemoAccount();
 
 			const { status, body } = await call('POST', '/users/guest');
@@ -147,8 +131,7 @@ describe('guest mode on the server', () => {
 			assert.ok(!('password' in body.user));
 		});
 
-		test('moves the demo dates up to now', async (t) => {
-			if (!hasDb(t)) return;
+		test('moves the demo dates up to now', async () => {
 			const oldNewest = new Date(Date.now() - 30 * DAY - 60 * 60 * 1000);
 			const demo = await createDemoAccount(oldNewest);
 			await FocusRecord.collection.insertOne({
@@ -167,8 +150,7 @@ describe('guest mode on the server', () => {
 			assert.strictEqual(record?.startTime.getTime(), oldNewest.getTime() + 30 * DAY);
 		});
 
-		test("doesn't let a guest in while the dates can't be moved, and works again once they can", async (t) => {
-			if (!hasDb(t)) return;
+		test("doesn't let a guest in while the dates can't be moved, and works again once they can", async () => {
 			const oldNewest = new Date(Date.now() - 30 * DAY - 60 * 60 * 1000);
 			const demo = await createDemoAccount(oldNewest);
 			await FocusRecord.collection.insertOne({
@@ -207,8 +189,7 @@ describe('guest mode on the server', () => {
 			);
 		});
 
-		test('is what makes /users/logged-in-user report a guest', async (t) => {
-			if (!hasDb(t)) return;
+		test('is what makes /users/logged-in-user report a guest', async () => {
 			const demo = await createDemoAccount();
 
 			const asGuest = await call('GET', '/users/logged-in-user', guestToken(demo._id));
@@ -220,8 +201,7 @@ describe('guest mode on the server', () => {
 	});
 
 	describe('what a guest token can do', () => {
-		test('is read-only: every kind of write is refused before it does anything', async (t) => {
-			if (!hasDb(t)) return;
+		test('is read-only: every kind of write is refused before it does anything', async () => {
 			const demo = await createDemoAccount();
 			await seedFocusRecords(demo._id);
 			const token = guestToken(demo._id);
@@ -260,8 +240,7 @@ describe('guest mode on the server', () => {
 			assert.strictEqual(settings?.tickTickCookie, 'a-secret-encrypted-cookie');
 		});
 
-		test('can read everything it needs, without seeing the TickTick cookie', async (t) => {
-			if (!hasDb(t)) return;
+		test('can read everything it needs, without seeing the TickTick cookie', async () => {
 			const demo = await createDemoAccount();
 			await seedFocusRecords(demo._id);
 			const token = guestToken(demo._id);
@@ -284,8 +263,7 @@ describe('guest mode on the server', () => {
 			assert.strictEqual(body.tickTickCookieSet, true);
 		});
 
-		test("reading never saves anything, even the folder that is normally made when it's missing", async (t) => {
-			if (!hasDb(t)) return;
+		test("reading never saves anything, even the folder that is normally made when it's missing", async () => {
 			const demo = await createDemoAccount();
 
 			const asGuest = await call('GET', '/custom-image-folders', guestToken(demo._id));
@@ -306,8 +284,7 @@ describe('guest mode on the server', () => {
 			assert.strictEqual(await CustomImageFolder.countDocuments({ userId: demo._id }), 1);
 		});
 
-		test('a normal login to the same account can still write, for looking after the demo', async (t) => {
-			if (!hasDb(t)) return;
+		test('a normal login to the same account can still write, for looking after the demo', async () => {
 			const demo = await createDemoAccount();
 			const token = normalToken(demo._id);
 
@@ -318,8 +295,7 @@ describe('guest mode on the server', () => {
 			assert.notStrictEqual(password.status, 403);
 		});
 
-		test('an expired guest token gets the exact error the app uses to log people out', async (t) => {
-			if (!hasDb(t)) return;
+		test('an expired guest token gets the exact error the app uses to log people out', async () => {
 			const demo = await createDemoAccount();
 
 			const { status, body } = await call('GET', '/user-settings', guestToken(demo._id, { expiresIn: -60 }));
@@ -330,8 +306,7 @@ describe('guest mode on the server', () => {
 	});
 
 	describe("a guest's own focus goal settings", () => {
-		test('replace the saved rings for streaks, and only for that request', async (t) => {
-			if (!hasDb(t)) return;
+		test('replace the saved rings for streaks, and only for that request', async () => {
 			const demo = await createDemoAccount();
 			await seedFocusRecords(demo._id);
 			const token = guestToken(demo._id);
@@ -350,8 +325,7 @@ describe('guest mode on the server', () => {
 			assert.strictEqual(settings?.pages?.focusHoursGoal?.rings?.[0]?.goalSeconds, 3600);
 		});
 
-		test('can add and pause rings', async (t) => {
-			if (!hasDb(t)) return;
+		test('can add and pause rings', async () => {
 			const demo = await createDemoAccount();
 			const token = guestToken(demo._id);
 			const ringIds = (body: Record<string, any>) => body.rings.map((ring: any) => ring.todayData.ringId); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -367,8 +341,7 @@ describe('guest mode on the server', () => {
 			assert.deepStrictEqual(nonActive.body.rings, []);
 		});
 
-		test('are enough for the combined streaks even when the account has no saved settings', async (t) => {
-			if (!hasDb(t)) return;
+		test('are enough for the combined streaks even when the account has no saved settings', async () => {
 			const demo = await createDemoAccount();
 			await UserSettings.deleteMany({ userId: demo._id });
 			const token = guestToken(demo._id);
@@ -385,8 +358,7 @@ describe('guest mode on the server', () => {
 			);
 		});
 
-		test('are ignored when any entry is not a ring', async (t) => {
-			if (!hasDb(t)) return;
+		test('are ignored when any entry is not a ring', async () => {
 			const demo = await createDemoAccount();
 			const token = guestToken(demo._id);
 
@@ -402,8 +374,7 @@ describe('guest mode on the server', () => {
 			}
 		});
 
-		test('are ignored for a normal login, and when they are not valid', async (t) => {
-			if (!hasDb(t)) return;
+		test('are ignored for a normal login, and when they are not valid', async () => {
 			const demo = await createDemoAccount();
 			const ringIds = (body: Record<string, any>) => body.rings.map((ring: any) => ring.todayData.ringId); // eslint-disable-line @typescript-eslint/no-explicit-any
 			const otherRings = ringsHeader([makeRing('other', 3600)]);

@@ -7,7 +7,7 @@ The API for Statly, an analytics app for your completed tasks and focus sessions
 - `src/utils/sync/`: syncing from other apps; `src/utils/import/`: importing backups
 - `src/middleware/`: login check, owner-only routes, uploads
 
-Commands: `npm run dev:local` (port 8888, local MongoDB), `npm run check` (Prettier, ESLint, types), `npm test` (Node's test runner; one file: `TS_NODE_TRANSPILE_ONLY=true node -r ts-node/register --test <file>`), `npm run build`. Tests end in `.test.ts`, or `.db.test.ts` when they need a database.
+Commands: `npm run dev:local` (port 8888, local MongoDB), `npm run check` (Prettier, ESLint, types), `npm test` (Node's test runner; one file: `npm test -- <file>`), `npm run build`. Tests end in `.test.ts`, or `.db.test.ts` when they need a database: they start their own temporary MongoDB.
 
 ## Branches
 - `main` is the live site: every push to it goes online. Never commit, merge or push to it.

@@ -7,15 +7,8 @@ import User from '../models/UserModel';
 import UserSettings from '../models/UserSettingsModel';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../test-utils/testDb';
 
-let connected = false;
 let server: Server;
 let baseUrl = '';
-const hasDb = (t: { skip: (message?: string) => void }) => {
-	if (!connected) {
-		t.skip('MongoDB is not running');
-	}
-	return connected;
-};
 
 // Warzone is the UI theme everyone starts on until they pick another one
 describe('the default UI theme', () => {
@@ -24,10 +17,7 @@ describe('the default UI theme', () => {
 		// Stops the app from connecting to the real database and listening on its port
 		process.env.VERCEL = '1';
 
-		connected = await connectTestDb();
-		if (!connected) {
-			return;
-		}
+		await connectTestDb();
 
 		const { default: app } = await import('../app');
 		server = app.listen(0);
@@ -36,20 +26,14 @@ describe('the default UI theme', () => {
 
 	after(async () => {
 		server?.close();
-		if (connected) {
-			await disconnectTestDb();
-		}
+		await disconnectTestDb();
 	});
 
 	beforeEach(async () => {
-		if (connected) {
-			await clearTestDb();
-		}
+		await clearTestDb();
 	});
 
-	test('a newly registered account starts on Warzone', async (t) => {
-		if (!hasDb(t)) return;
-
+	test('a newly registered account starts on Warzone', async () => {
 		const response = await fetch(`${baseUrl}/users/register`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
@@ -67,9 +51,7 @@ describe('the default UI theme', () => {
 		assert.strictEqual(settings?.theme?.uiTheme, 'warzone');
 	});
 
-	test('settings that never saved a UI theme read as Warzone', async (t) => {
-		if (!hasDb(t)) return;
-
+	test('settings that never saved a UI theme read as Warzone', async () => {
 		const userId = new Types.ObjectId();
 		await UserSettings.collection.insertOne({ userId, source: 'UserSettings', theme: { color: 'blue-500' } });
 
@@ -77,9 +59,7 @@ describe('the default UI theme', () => {
 		assert.strictEqual(settings?.theme?.uiTheme, 'warzone');
 	});
 
-	test('a theme the user picked is kept, including Default', async (t) => {
-		if (!hasDb(t)) return;
-
+	test('a theme the user picked is kept, including Default', async () => {
 		const userId = new Types.ObjectId();
 		await UserSettings.create({ userId, theme: { uiTheme: 'default' } });
 
