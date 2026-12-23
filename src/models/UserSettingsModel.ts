@@ -250,6 +250,7 @@ const UserSettingsSchema = new Schema(
 					},
 				},
 			},
+			// The page is gone, but its saved settings are kept
 			forest: {
 				landStyle: { type: String, default: 'auto' },
 				hemisphere: { type: String, default: 'auto' },

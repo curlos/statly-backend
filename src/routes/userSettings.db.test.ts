@@ -94,6 +94,17 @@ describe('changing settings', () => {
 		);
 	});
 
+	test('saved settings of the removed Forest page survive saving all the pages', async () => {
+		const forest = { landStyle: 'desert', hemisphere: 'southern', projectTrees: { 'project-1': 'oak' } };
+		await edit({ 'pages.forest': forest });
+		const { pages } = await getSettings();
+		await edit({ pages: { ...pages, medals: { selectedMedalCardImage: { focus: 'a', tasks: 'b' } } } });
+
+		const saved = (await getSettings()).pages;
+		assert.strictEqual(saved.medals.selectedMedalCardImage.focus, 'a');
+		assert.deepStrictEqual(saved.forest, forest);
+	});
+
 	test('forest settings can be changed one at a time, including each project’s tree', async () => {
 		await edit({ 'pages.forest.landStyle': 'desert' });
 		await edit({ 'pages.forest.projectTrees': { 'project-1': 'oak', 'project-2': 'pine' } });
