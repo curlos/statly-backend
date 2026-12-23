@@ -21,6 +21,7 @@ import {
 } from '../utils/sync/syncProjects.utils';
 import { syncTickTickTasks, syncTodoistTasks } from '../utils/sync/syncTasks.utils';
 import { withSyncLock } from '../utils/withSyncLock';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
@@ -48,6 +49,7 @@ router.get('/metadata', verifyToken, async (req: CustomRequest, res) => {
 	} catch (error) {
 		const statusCode =
 			error && typeof error === 'object' && 'statusCode' in error ? (error.statusCode as number) : 500;
+		reportError(error);
 		res.status(statusCode).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching sync metadata.',
 		});
@@ -110,6 +112,7 @@ router.post('/ticktick/tasks-from-archived-projects', verifyToken, async (req: C
 
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'Error syncing archived project tasks',
 		});
@@ -121,6 +124,7 @@ router.post('/todoist/tasks', verifyToken, ownerOnly, async (req: CustomRequest,
 		const result = await syncTodoistTasks(req.user!.userId);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing Todoist tasks.',
 		});
@@ -152,6 +156,7 @@ router.post('/todoist/projects', verifyToken, ownerOnly, async (req: CustomReque
 		const result = await syncTodoistProjects(req.user!.userId);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing Todoist projects.',
 		});
@@ -163,6 +168,7 @@ router.post('/session/projects', verifyToken, ownerOnly, async (req: CustomReque
 		const result = await syncSessionProjects(req.user!.userId);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing Session projects.',
 		});
@@ -266,6 +272,7 @@ router.post('/ticktick/all', verifyToken, async (req: CustomRequest, res) => {
 			console.error('Failed to release lock:', lockError);
 		}
 
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing all data.',
 		});
@@ -294,6 +301,7 @@ router.post('/be-focused/focus-records', verifyToken, ownerOnly, async (req: Cus
 		const result = await syncBeFocusedFocusRecords(userId, timezone);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing BeFocused focus records.',
 		});
@@ -308,6 +316,7 @@ router.post('/forest/focus-records', verifyToken, ownerOnly, async (req: CustomR
 		const result = await syncForestFocusRecords(userId, timezone);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing Forest focus records.',
 		});
@@ -322,6 +331,7 @@ router.post('/tide/focus-records', verifyToken, ownerOnly, async (req: CustomReq
 		const result = await syncTideFocusRecords(userId, timezone);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing Tide focus records.',
 		});
@@ -336,6 +346,7 @@ router.post('/session/focus-records', verifyToken, ownerOnly, async (req: Custom
 		const result = await syncSessionFocusRecords(userId, timezone);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred syncing Session focus records.',
 		});
@@ -388,6 +399,7 @@ router.post(
 				sessionProjects: sessionProjectsResult,
 			});
 		} catch (error) {
+			reportError(error);
 			res.status(500).json({
 				message: error instanceof Error ? error.message : 'An error occurred syncing old focus apps.',
 			});

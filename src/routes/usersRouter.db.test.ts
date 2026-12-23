@@ -251,12 +251,14 @@ describe('user accounts', () => {
 
 		test('refuses a missing, broken, foreign, expired or empty token', async () => {
 			const { _id } = await createUser();
+			const normalHeader = tokenFor(_id).split('.')[0];
 			const tokens = {
 				missing: undefined,
 				broken: 'not-a-token',
 				foreign: jwt.sign({ userId: _id }, 'another-secret'),
 				expired: tokenFor(_id, { expiresIn: -60 }),
 				'without a user id': jwt.sign({}, process.env.JWT_SECRET as string),
+				'with unreadable contents': `${normalHeader}.bm90LWpzb24.made-up`,
 			};
 
 			for (const [name, token] of Object.entries(tokens)) {

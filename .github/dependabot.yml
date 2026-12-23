@@ -1,0 +1,23 @@
+# Once a month, suggests small package updates in one pull request. Big ones, like React 18 to 19, are done by hand. Only counts once it's on main.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    groups:
+      all:
+        patterns: ['*']
+  # The tools that .github/workflows uses
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ['*']

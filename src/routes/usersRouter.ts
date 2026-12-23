@@ -1,4 +1,5 @@
 import express from 'express';
+import { Error as MongooseError } from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt, { Secret } from 'jsonwebtoken';
 import User from '../models/UserModel';
@@ -16,6 +17,7 @@ import SyncMetadata from '../models/SyncMetadataModel';
 import CustomImage from '../models/CustomImageModel';
 import CustomImageFolder from '../models/CustomImageFolderModel';
 import ApiCallStatus from '../models/ApiCallStatusModel';
+import { reportError } from '../utils/errorReporting';
 
 // Email validation regex
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,6 +57,7 @@ router.get('/logged-in-user', async (req, res) => {
 	try {
 		const JWT_SECRET = process.env.JWT_SECRET as Secret;
 		if (!JWT_SECRET) {
+			reportError(new Error('JWT_SECRET is not set'));
 			return res.status(500).json({ message: 'JWT secret is not defined' });
 		}
 
@@ -82,11 +85,15 @@ router.get('/logged-in-user', async (req, res) => {
 			isGuest: !!decoded.isGuest,
 		});
 	} catch (error) {
-		if (typeof error === 'string') {
-			return res.status(401).json({ message: error });
-		} else if (error instanceof Error) {
+		// A CastError is a token whose user id isn't a real id, and a SyntaxError one with unreadable contents
+		if (
+			error instanceof jwt.JsonWebTokenError ||
+			error instanceof MongooseError.CastError ||
+			error instanceof SyntaxError
+		) {
 			return res.status(401).json({ message: error.message });
 		}
+		reportError(error);
 		return res.status(500).json({ message: 'Failed to retrieve user details' });
 	}
 });
@@ -207,6 +214,7 @@ router.post('/register', async (req, res) => {
 			user,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'An error creating user',
@@ -254,6 +262,7 @@ router.post('/login', async (req, res) => {
 			user,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'An error logging in user',
@@ -287,6 +296,7 @@ router.post('/guest', async (req, res) => {
 			},
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'An error logging in as a guest',
@@ -391,6 +401,7 @@ router.put('/update-profile', verifyToken, upload.single('profilePic'), async (r
 			createdAt: user.createdAt,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to update profile',
@@ -440,6 +451,7 @@ router.put('/update-password', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json({ message: 'Password updated successfully' });
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to update password',
@@ -494,6 +506,7 @@ router.delete('/delete-account', verifyToken, async (req: CustomRequest, res) =>
 
 		res.json({ message: 'Account deleted successfully' });
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to delete account',

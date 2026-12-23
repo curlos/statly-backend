@@ -17,6 +17,7 @@ import { IProjectGroup } from '../models/ProjectGroupModel';
 import { IUserSettings } from '../models/UserSettingsModel';
 import { ICustomImage } from '../models/CustomImageModel';
 import { ICustomImageFolder } from '../models/CustomImageFolderModel';
+import { reportError } from '../utils/errorReporting';
 
 type ImportableDocument =
 	| IFocusRecord
@@ -227,6 +228,7 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 			errors: allErrors.length > 0 ? allErrors : undefined,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			error: error instanceof Error ? error.message : 'An error occurred importing backup data.',
 		});

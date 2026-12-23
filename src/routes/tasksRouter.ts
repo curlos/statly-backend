@@ -8,6 +8,7 @@ import { getTasksMedalsHandler } from '../controllers/medalsController';
 import { CustomRequest } from '../interfaces/CustomRequest';
 import { verifyToken } from '../middleware/verifyToken';
 import Task from '../models/TaskModel';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
@@ -45,6 +46,7 @@ router.get('/all', verifyToken, async (req: CustomRequest, res) => {
 			limit,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching all tasks.',
 		});

@@ -21,6 +21,7 @@
     "test:watch": "nodemon --exec \"npm test\"",
     "lint:fix": "eslint . --ext .ts --fix --report-unused-disable-directives --max-warnings 0",
     "lint:watch": "esw src/ --ext .ts,.tsx --watch --color --clear",
+    "restore": "TS_NODE_TRANSPILE_ONLY=true ts-node src/db/restoreBackup.ts",
     "sync:to-atlas": "chmod +x scripts/sync-to-atlas.sh && ./scripts/sync-to-atlas.sh",
     "sync:from-atlas": "chmod +x scripts/sync-from-atlas.sh && ./scripts/sync-from-atlas.sh",
     "formatAllFilesPrettier": "npx prettier --write '**/*.{ts,tsx}'",
@@ -38,6 +39,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@sentry/node": "^11.29.0",
     "@types/multer": "^2.0.0",
     "axios": "^1.7.7",
     "bcryptjs": "^2.4.3",

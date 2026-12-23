@@ -3,6 +3,7 @@ import { CustomRequest } from '../interfaces/CustomRequest';
 import { verifyToken } from '../middleware/verifyToken';
 import ProjectGroupTickTick from '../models/ProjectGroupModel';
 import Project from '../models/ProjectModel';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
@@ -22,6 +23,7 @@ router.get('/', verifyToken, async (req: CustomRequest, res) => {
 		const projects = await query.lean();
 		res.status(200).json(projects);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching projects.',
 		});
@@ -44,6 +46,7 @@ router.get('/project-groups', verifyToken, async (req: CustomRequest, res) => {
 		const projectGroups = await query.lean();
 		res.status(200).json(projectGroups);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching project groups.',
 		});

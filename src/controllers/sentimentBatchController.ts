@@ -4,6 +4,7 @@ import FocusRecord from '../models/FocusRecord';
 import axios, { AxiosError } from 'axios';
 import mongoose, { Types } from 'mongoose';
 import { executeBatchedBulkWrite } from '../utils/bulkWrite.utils';
+import { reportError } from '../utils/errorReporting';
 
 interface EmotionResult {
 	emotion: string;
@@ -173,6 +174,7 @@ export async function getFocusRecordsNeedingSentiment(req: CustomRequest, res: R
 		});
 	} catch (error) {
 		console.error('Error fetching records needing sentiment:', error);
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred while fetching records',
 		});
@@ -201,6 +203,7 @@ export async function analyzeNoteEmotionsHandler(req: CustomRequest, res: Respon
 		res.status(200).json(result);
 	} catch (error) {
 		console.error('Error analyzing note emotions:', error);
+		reportError(error);
 
 		// Handle axios errors specifically
 		if (axios.isAxiosError(error)) {

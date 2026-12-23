@@ -4,6 +4,7 @@ import { CustomRequest } from '../interfaces/CustomRequest';
 import CustomImageFolder from '../models/CustomImageFolderModel';
 import CustomImage from '../models/CustomImageModel';
 import cloudinary from '../config/cloudinary';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
@@ -34,6 +35,7 @@ router.get('/', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json(folders);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to fetch folders',
@@ -80,6 +82,7 @@ router.post('/', verifyToken, async (req: CustomRequest, res) => {
 		await folder.save();
 		res.status(201).json(folder);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to create folder',
@@ -136,6 +139,7 @@ router.put('/:id', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json(folder);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to rename folder',
@@ -224,6 +228,7 @@ router.delete('/:id', verifyToken, async (req: CustomRequest, res) => {
 		await CustomImageFolder.deleteOne({ _id: id, userId });
 		res.json({ message: 'Folder deleted successfully' });
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to delete folder',

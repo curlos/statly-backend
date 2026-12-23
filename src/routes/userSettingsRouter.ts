@@ -7,6 +7,7 @@ import Task from '../models/TaskModel';
 import Project from '../models/ProjectModel';
 import ProjectGroupTickTick from '../models/ProjectGroupModel';
 import { encrypt } from '../utils/encryption.utils';
+import { reportError } from '../utils/errorReporting';
 const router = express.Router();
 
 // Get user settings for logged in user
@@ -31,6 +32,7 @@ router.get('/', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json(userSettingsObj);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });
@@ -98,6 +100,7 @@ router.get('/document-counts', verifyToken, async (req: CustomRequest, res) => {
 			projectGroups: projectGroupsCount,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });

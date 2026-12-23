@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { CustomRequest } from '../interfaces/CustomRequest';
 import ApiCallStatus, { IApiCallStatus } from '../models/ApiCallStatusModel';
 import { Types } from 'mongoose';
+import { reportError } from './errorReporting';
 
 interface SyncLockOptions<T = unknown> {
 	endpoint: string;
@@ -85,6 +86,7 @@ export function withSyncLock<T = unknown>(options: SyncLockOptions<T>) {
 
 			const statusCode =
 				error && typeof error === 'object' && 'statusCode' in error ? (error.statusCode as number) : 500;
+			reportError(error);
 			res.status(statusCode).json({
 				message: error instanceof Error ? error.message : errorMessage,
 			});

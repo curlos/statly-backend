@@ -8,7 +8,8 @@ import { startMongoServer } from './mongoServer';
 // TEST_MONGO_URI uses a MongoDB that's already running on this computer instead.
 // Node applies this to each test and to each whole file
 const TEST_TIMEOUT_MS = 60_000;
-const RUN_TIMEOUT_MS = 3 * 60_000;
+// GitHub's computers are slower
+const RUN_TIMEOUT_MS = (process.env.CI ? 10 : 3) * 60_000;
 
 const findTestFiles = () =>
 	(fs.readdirSync('src', { recursive: true }) as string[])

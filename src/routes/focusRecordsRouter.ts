@@ -11,6 +11,7 @@ import { getFocusRecordsNeedingSentiment, analyzeNoteEmotionsHandler } from '../
 import { CustomRequest } from '../interfaces/CustomRequest';
 import { verifyToken } from '../middleware/verifyToken';
 import FocusRecord from '../models/FocusRecord';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
@@ -52,6 +53,7 @@ router.get('/all', verifyToken, async (req: CustomRequest, res) => {
 			limit,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching all focus records.',
 		});

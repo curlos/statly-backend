@@ -5,6 +5,7 @@ import { verifyToken } from '../middleware/verifyToken';
 import { CustomRequest } from '../interfaces/CustomRequest';
 import CustomImage from '../models/CustomImageModel';
 import UserSettings from '../models/UserSettingsModel';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ router.get('/', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json(customImages);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to fetch custom images',
@@ -98,6 +100,8 @@ router.post('/upload', verifyToken, upload.array('images', 10), async (req: Cust
 			.filter((upload): upload is NonNullable<typeof upload> => upload !== null);
 
 		if (successfulUploads.length === 0) {
+			const [firstResult] = uploadResults;
+			reportError(firstResult?.status === 'rejected' ? firstResult.reason : new Error('All uploads failed'));
 			return res.status(500).json({ message: 'All uploads failed' });
 		}
 
@@ -117,6 +121,7 @@ router.post('/upload', verifyToken, upload.array('images', 10), async (req: Cust
 
 		res.status(201).json(uploadedImages);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to upload images',
@@ -150,6 +155,7 @@ router.put('/reorder', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json({ message: 'Images reordered successfully' });
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to reorder images',
@@ -194,6 +200,7 @@ router.put('/:id/move', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json(customImage);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to move image',
@@ -323,6 +330,7 @@ router.put('/:id', verifyToken, upload.single('image'), async (req: CustomReques
 
 		res.json(customImage);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to update image',
@@ -381,6 +389,7 @@ router.delete('/bulk', verifyToken, async (req: CustomRequest, res) => {
 			message: `${result.deletedCount} image(s) deleted successfully${cloudinaryFailures > 0 ? ` (${cloudinaryFailures} Cloudinary deletion(s) failed)` : ''}`,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to delete images',
@@ -417,6 +426,7 @@ router.delete('/:id', verifyToken, async (req: CustomRequest, res) => {
 
 		res.json({ message: 'Image deleted successfully' });
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: 'Server error',
 			error: error instanceof Error ? error.message : 'Failed to delete image',

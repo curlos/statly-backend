@@ -5,6 +5,7 @@ import { getFocusRecordsStats } from '../services/statsFocusService';
 import { getCompletedTasksStats } from '../services/statsTaskService';
 import { getIntervalRankings, RankingInterval, RankingSort, RankingType } from '../services/statsRankingsService';
 import { parseBaseQueryParams } from '../utils/queryParams.utils';
+import { reportError } from '../utils/errorReporting';
 
 /**
  * GET /stats/overview - Fetch overview statistics
@@ -34,6 +35,7 @@ export async function getOverviewStatsHandler(req: CustomRequest, res: Response)
 		// Return success response
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching overview stats.',
 		});
@@ -92,6 +94,7 @@ export async function getStatsFocusHandler(req: CustomRequest, res: Response) {
 		// Return success response
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching focus records stats.',
 		});
@@ -149,6 +152,7 @@ export async function getStatsTasksHandler(req: CustomRequest, res: Response) {
 		// Return success response
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching completed tasks stats.',
 		});
@@ -188,6 +192,7 @@ export async function getIntervalRankingsHandler(req: CustomRequest, res: Respon
 
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching interval rankings.',
 		});
@@ -203,6 +208,7 @@ export async function getSourceCountsHandler(req: CustomRequest, res: Response) 
 		const result = await getSourceCounts(userId);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching source counts.',
 		});
