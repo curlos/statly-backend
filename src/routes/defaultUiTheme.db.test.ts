@@ -10,7 +10,7 @@ import { clearTestDb, connectTestDb, disconnectTestDb } from '../test-utils/test
 let server: Server;
 let baseUrl = '';
 
-// Warzone is the UI theme everyone starts on until they pick another one
+// Steel & Amber is the UI theme everyone starts on until they pick another one
 describe('the default UI theme', () => {
 	before(async () => {
 		process.env.JWT_SECRET = 'test-secret';
@@ -33,7 +33,7 @@ describe('the default UI theme', () => {
 		await clearTestDb();
 	});
 
-	test('a newly registered account starts on Warzone', async () => {
+	test('a newly registered account starts on Steel & Amber', async () => {
 		const response = await fetch(`${baseUrl}/users/register`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
@@ -48,15 +48,15 @@ describe('the default UI theme', () => {
 
 		const user = await User.findOne({ email: 'new@example.com' });
 		const settings = await UserSettings.findOne({ userId: user?._id }).lean();
-		assert.strictEqual(settings?.theme?.uiTheme, 'warzone');
+		assert.strictEqual(settings?.theme?.uiTheme, 'steel-amber');
 	});
 
-	test('settings that never saved a UI theme read as Warzone', async () => {
+	test('settings that never saved a UI theme read as Steel & Amber', async () => {
 		const userId = new Types.ObjectId();
 		await UserSettings.collection.insertOne({ userId, source: 'UserSettings', theme: { color: 'blue-500' } });
 
 		const settings = await UserSettings.findOne({ userId });
-		assert.strictEqual(settings?.theme?.uiTheme, 'warzone');
+		assert.strictEqual(settings?.theme?.uiTheme, 'steel-amber');
 	});
 
 	test('a theme the user picked is kept, including Default', async () => {
