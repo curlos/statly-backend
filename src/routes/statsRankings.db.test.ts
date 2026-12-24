@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import FocusRecord from '../models/FocusRecord';
 import Task from '../models/TaskModel';
+import User from '../models/UserModel';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../test-utils/testDb';
 
 const SECRET = 'test-secret';
@@ -93,6 +94,7 @@ describe('GET /stats/rankings', () => {
 
 	beforeEach(async () => {
 		await clearTestDb();
+		await User.collection.insertOne({ _id: userId });
 	});
 
 	test('ranks days by completed tasks, only counting the signed-in user', async () => {

@@ -4,7 +4,6 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
-import CustomImageFolder from '../models/CustomImageFolderModel';
 import FocusRecord from '../models/FocusRecord';
 import Task from '../models/TaskModel';
 import User from '../models/UserModel';
@@ -219,10 +218,6 @@ describe('guest mode on the server', () => {
 				['PUT', '/user-settings/edit'],
 				['PUT', '/users/update-profile'],
 				['PUT', '/users/update-password'],
-				['POST', '/custom-images/upload'],
-				['PUT', '/custom-images/reorder'],
-				['POST', '/custom-image-folders'],
-				['DELETE', '/custom-image-folders/abc'],
 			];
 
 			for (const [method, path] of writes) {
@@ -261,27 +256,6 @@ describe('guest mode on the server', () => {
 			const { body } = await call('GET', '/user-settings', token);
 			assert.ok(!('tickTickCookie' in body));
 			assert.strictEqual(body.tickTickCookieSet, true);
-		});
-
-		test("reading never saves anything, even the folder that is normally made when it's missing", async () => {
-			const demo = await createDemoAccount();
-
-			const asGuest = await call('GET', '/custom-image-folders', guestToken(demo._id));
-
-			assert.strictEqual(asGuest.status, 200);
-			assert.deepStrictEqual(
-				asGuest.body.map((folder: { name: string }) => folder.name),
-				['GENERAL']
-			);
-			assert.strictEqual(
-				await CustomImageFolder.countDocuments({ userId: demo._id }),
-				0,
-				'nothing was saved for the guest'
-			);
-
-			// Anyone else still gets it made the first time
-			await call('GET', '/custom-image-folders', normalToken(demo._id));
-			assert.strictEqual(await CustomImageFolder.countDocuments({ userId: demo._id }), 1);
 		});
 
 		test('a normal login to the same account can still write, for looking after the demo', async () => {

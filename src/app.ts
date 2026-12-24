@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import compression from 'compression';
+import helmet from 'helmet';
 import mongoose from 'mongoose';
 import connectDB from './db/database'; // Import the connectDB function
 
@@ -17,16 +18,22 @@ import syncRouter from './routes/syncRouter';
 import projectsRouter from './routes/projectsRouter';
 import statsRouter from './routes/statsRouter';
 import importRouter from './routes/importRouter';
-import customImagesRouter from './routes/customImagesRouter';
-import customImageFoldersRouter from './routes/customImageFoldersRouter';
 import { reportError, startErrorReporting } from './utils/errorReporting';
 
 dotenv.config();
 startErrorReporting();
 
+if (!process.env.JWT_SECRET) {
+	console.error('❌ JWT_SECRET is not defined');
+	process.exit(1);
+}
+
 const HEALTH_TIMEOUT_MS = 5000;
 
 const app = express();
+
+// Security headers
+app.use(helmet());
 
 const allowedOrigins = [
 	'http://localhost:5173', // local frontend site
@@ -34,7 +41,7 @@ const allowedOrigins = [
 	'https://statly-pi.vercel.app', // deployed frontend site
 ].filter(Boolean); // Remove undefined/empty values
 
-// ✅ Dynamically allow based on origin
+// ✅ Dynamically allow based on origin. Also answers the preflight requests.
 app.use(
 	cors({
 		origin: (origin, callback) => {
@@ -47,9 +54,6 @@ app.use(
 		credentials: true, // Optional if using cookies/auth headers
 	})
 );
-
-// ✅ Handle preflight
-app.options('*', cors());
 
 // ✅ Connect to database once on startup (only for local development)
 if (!process.env.VERCEL) {
@@ -93,8 +97,6 @@ app.use('/users', usersRouter);
 app.use('/user-settings', settingsRouter);
 app.use('/delete', deleteRouter);
 app.use('/streaks', streaksRouter);
-app.use('/custom-images', customImagesRouter);
-app.use('/custom-image-folders', customImageFoldersRouter);
 
 app.get('/', (req, res) => {
 	res.send('Hello World!');

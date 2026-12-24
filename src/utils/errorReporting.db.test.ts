@@ -9,6 +9,7 @@ import mongoose, { Types } from 'mongoose';
 import handler from '../../api/index';
 import Project from '../models/ProjectModel';
 import User from '../models/UserModel';
+import { createUser } from '../test-utils/factories';
 import { call, get, tokenFor, useTestApp } from '../test-utils/testApp';
 import { hidePrivateText, reportError, startErrorReporting } from './errorReporting';
 
@@ -76,7 +77,7 @@ describe('sending errors', () => {
 	});
 
 	test('a route that breaks is reported, without the login token, the search or the text it broke on', async (t) => {
-		const token = tokenFor(new Types.ObjectId());
+		const { token } = await createUser();
 		t.mock.method(Project, 'find', () => {
 			throw new Error(`Cast failed for value "${TITLE}"`);
 		});
@@ -112,9 +113,12 @@ describe('sending errors', () => {
 	});
 
 	test('a database failure while checking the login is reported, and does not look like a bad login', async (t) => {
-		t.mock.method(User, 'findById', () => Promise.reject(new Error('connection closed')));
-		const { status } = await get('/users/logged-in-user', tokenFor(new Types.ObjectId()));
+		t.mock.method(User, 'findById', () => {
+			throw new Error('connection closed');
+		});
+		const { status, body } = await get('/users/logged-in-user', tokenFor(new Types.ObjectId()));
 		assert.strictEqual(status, 500);
+		assert.deepStrictEqual(body, { message: 'Server error' });
 		assert.match(await sent(), /connection closed/);
 	});
 

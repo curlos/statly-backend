@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 import assert from 'node:assert';
+import CustomImageFolder from '../models/CustomImageFolderModel';
+import CustomImage from '../models/CustomImageModel';
 import UserSettings from '../models/UserSettingsModel';
 import { createSettings, createUser } from '../test-utils/factories';
 import { call, get, importBackup, useTestApp } from '../test-utils/testApp';
@@ -190,6 +192,30 @@ describe('importing a backup', () => {
 	);
 });
 
+describe('importing an older backup with custom images', () => {
+	const image = { source: 'CustomImage', imageUrl: 'https://images.test/a.webp', cloudinaryPublicId: 'a' };
+	const folder = { source: 'CustomImageFolder', name: 'GENERAL' };
+
+	test('skips them and imports the rest', async () => {
+		const { status, body } = await importBackup(user.token, backupFile(image, folder, task('1')));
+
+		assert.strictEqual(status, 200);
+		assert.strictEqual(body.summary.totalCreated, 1);
+		assert.strictEqual(body.summary.totalFailed, 0);
+		assert.strictEqual(body.errors, undefined);
+		assert.strictEqual(await CustomImage.collection.countDocuments(), 0);
+		assert.strictEqual(await CustomImageFolder.collection.countDocuments(), 0);
+	});
+
+	test('is not an error when a file has nothing else', async () => {
+		const { status, body } = await importBackup(user.token, backupFile(image));
+
+		assert.strictEqual(status, 200);
+		assert.strictEqual(body.summary.totalCreated, 0);
+		assert.strictEqual(body.errors, undefined);
+	});
+});
+
 describe('importing something that is wrong', () => {
 	for (const [name, file] of [
 		['not JSON', '{ not json'],
@@ -333,6 +359,38 @@ describe('importing settings', () => {
 		assert.strictEqual((await getSettings()).tickTickCookieSet, true);
 		const saved = await UserSettings.findOne({ userId: user._id }).lean();
 		assert.strictEqual(decrypt(saved!.tickTickCookie!), 'my-cookie');
+	});
+
+	test('never changes the TickTick cookie', async () => {
+		const savedCookie = async () => (await UserSettings.findOne({ userId: user._id }).lean())!.tickTickCookie;
+
+		await importBackup(user.token, backupFile(settings({ tickTickCookie: 'from-a-file' })));
+		assert.strictEqual(await savedCookie(), '');
+
+		await UserSettings.updateOne({ userId: user._id }, { tickTickCookie: encrypt('my-cookie') });
+		await importBackup(user.token, backupFile(settings({ tickTickCookie: 'from-a-file' })));
+		assert.strictEqual(decrypt((await savedCookie())!), 'my-cookie');
+	});
+
+	test('ignores operators and fields that can’t be changed', async () => {
+		await createSettings(user._id);
+		await createSettings(otherUser._id, { autoSyncEnabled: false });
+		await importBackup(
+			user.token,
+			backupFile(
+				settings({
+					userId: otherUser._id,
+					_id: otherUser._id,
+					$set: { tickTickCookie: 'x' },
+					autoSyncEnabled: true,
+				})
+			)
+		);
+
+		const saved = await UserSettings.findOne({ userId: user._id }).lean();
+		assert.strictEqual(saved!.tickTickCookie, '');
+		assert.strictEqual(saved!.autoSyncEnabled, true);
+		assert.strictEqual((await getSettings(otherUser.token)).autoSyncEnabled, false);
 	});
 
 	test('a backup of an account with a cookie doesn’t make the caller’s look connected', async () => {

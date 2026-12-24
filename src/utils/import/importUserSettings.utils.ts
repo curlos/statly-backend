@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import UserSettings from '../../models/UserSettingsModel';
 import type { ImportCategoryResult } from './importBackup.utils';
 import { ImportableUserSettingsDocument } from '../../types/import';
+import { pickEditableSettings } from '../userSettings.utils';
 
 /**
  * Validates a user settings document against required fields
@@ -74,14 +75,14 @@ export async function importUserSettings(
 	}
 
 	try {
-		// Remove _id and old userId, then add the current user's userId
-		const { _id, userId: _oldUserId, ...settingsWithoutIds } = userSettings;
+		// A backup never changes the TickTick login
+		const { tickTickCookie: _cookie, ...settings } = pickEditableSettings(userSettings);
 
 		// Use findOneAndUpdate with upsert for merge behavior
 		// This will update existing settings or create new ones
 		const result = await UserSettings.findOneAndUpdate(
 			{ userId },
-			{ $set: { ...settingsWithoutIds, userId } },
+			{ $set: { ...settings, userId } },
 			{ upsert: true, new: true, runValidators: true }
 		);
 

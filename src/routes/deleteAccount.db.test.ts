@@ -143,6 +143,26 @@ describe('deleting an account', () => {
 		assert.strictEqual(await countUserData(otherUser._id), SEEDED_DOCUMENT_COUNT);
 	});
 
+	test('refuses a password that is not text', async () => {
+		const user = await createUser('a@test.com');
+
+		const { status, body } = await deleteAccount(tokenFor(user._id), { password: { $ne: null } });
+
+		assert.strictEqual(status, 400);
+		assert.strictEqual(body.message, 'Password must be text');
+		assert.ok(await User.exists({ _id: user._id }));
+	});
+
+	test('the login stops working right after', async () => {
+		const user = await createUser('a@test.com');
+		await deleteAccount(tokenFor(user._id), { password: PASSWORD });
+
+		const { status, body } = await deleteAccount(tokenFor(user._id), { password: PASSWORD });
+
+		assert.strictEqual(status, 401);
+		assert.strictEqual(body.message, 'Invalid token');
+	});
+
 	test('still deletes the account when Cloudinary fails', async () => {
 		const user = await createUser('a@test.com');
 		mock.method(console, 'error', () => undefined);

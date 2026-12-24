@@ -2,7 +2,6 @@ import { before, describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { Types } from 'mongoose';
 import { createUser } from '../test-utils/factories';
 import { call, getTestApp, guestTokenFor, tokenFor, useTestApp } from '../test-utils/testApp';
 
@@ -89,12 +88,12 @@ describe('every route of the app', () => {
 	test('are all found, including the public ones', () => {
 		const names = routes.map(({ name }) => name);
 
-		assert.ok(names.length >= 60, `only found ${names.length} routes`);
+		assert.ok(names.length >= 50, `only found ${names.length} routes`);
 		assert.deepStrictEqual(
 			PUBLIC_ROUTES.filter((name) => !names.includes(name)),
 			[]
 		);
-		for (const name of ['GET /tasks/all', 'PUT /custom-images/:id/move', 'POST /sync/ticktick/all']) {
+		for (const name of ['GET /tasks/all', 'PUT /users/update-profile', 'POST /sync/ticktick/all']) {
 			assert.ok(names.includes(name), `${name} was not found`);
 		}
 	});
@@ -114,6 +113,27 @@ describe('every route of the app', () => {
 		await assertAllAnswer(privateRoutes, tokenFor(_id, { expiresIn: -60 }), 401);
 	});
 
+	test('refuse the token of an account that no longer exists, except the public ones', async () => {
+		await assertAllAnswer(privateRoutes, tokenFor(ANY_ID), 401, 'Invalid token');
+	});
+
+	test('refuse a token from before the password was changed, except the public ones', async () => {
+		const { token } = await createUser({ tokenVersion: 1 });
+		await assertAllAnswer(privateRoutes, token, 401, 'Invalid token');
+	});
+
+	test('no longer include the ones for custom images', async () => {
+		const { token } = await createUser();
+		for (const [method, path] of [
+			['GET', '/custom-images'],
+			['POST', '/custom-images/upload'],
+			['GET', '/custom-image-folders'],
+			['POST', '/custom-image-folders'],
+		] as const) {
+			assert.strictEqual((await call(method, path, { token })).status, 404, `${method} ${path}`);
+		}
+	});
+
 	test('refuse a token that has no real user id in it, except the public ones', async () => {
 		await assertAllAnswer(privateRoutes, tokenFor('not-an-id'), 401);
 	});
@@ -125,9 +145,9 @@ describe('every route of the app', () => {
 	});
 
 	test("only let the owner's account sync the old apps", async (t) => {
-		const ownerId = new Types.ObjectId();
+		const owner = await createUser();
 		const previousOwner = process.env.OWNER_USER_ID;
-		process.env.OWNER_USER_ID = ownerId.toString();
+		process.env.OWNER_USER_ID = owner._id.toString();
 		t.after(() => {
 			if (previousOwner === undefined) delete process.env.OWNER_USER_ID;
 			else process.env.OWNER_USER_ID = previousOwner;
@@ -139,6 +159,6 @@ describe('every route of the app', () => {
 		);
 
 		await assertAllAnswer(oldAppSyncs, token, 403, 'Not available for this account');
-		await assertAllAnswer(oldAppSyncs, tokenFor(ownerId), SYNC_WOULD_RUN);
+		await assertAllAnswer(oldAppSyncs, owner.token, SYNC_WOULD_RUN);
 	});
 });

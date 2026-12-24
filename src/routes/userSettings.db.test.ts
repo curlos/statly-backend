@@ -171,6 +171,8 @@ describe('changing settings', () => {
 			{ 'pages.focusRecords.maxFocusRecordsPerPage': 'lots' },
 			{ autoSyncEnabled: 'maybe' },
 			{ tickTickCookie: 123 },
+			{ tickTickCookie: false },
+			{ tickTickCookie: { a: 1 } },
 			{ 'pages.focusHoursGoal.rings': [makeRing('a', { goalSeconds: 'an hour' })] },
 		]) {
 			const { status, body: answer } = await edit(body);
@@ -189,6 +191,34 @@ describe('changing settings', () => {
 		});
 	}
 
+	test('a cookie is encrypted whatever it looks like', async () => {
+		const cookie = 'ab'.repeat(100);
+		await edit({ tickTickCookie: cookie });
+		assert.strictEqual(decrypt((await savedCookie(user._id))!), cookie);
+	});
+
+	test('only settings can be changed, and anything else that is sent is ignored', async () => {
+		const saved = () => UserSettings.findOne({ userId: user._id }).select('-updatedAt').lean();
+		const before = await saved();
+		const other = otherUser._id.toString();
+
+		for (const body of [
+			{ $set: { userId: other, tickTickCookie: 'plain' } },
+			{ $unset: { theme: 1 } },
+			{ $rename: { theme: 'pages' } },
+			{ _id: other },
+			{ source: 'x' },
+			{ createdAt: '2020-01-01' },
+			{ 'tickTickCookie.a': 'plain' },
+			{ 'pages.$[]': 'x' },
+			{ 'theme.__proto__.color': 'x' },
+		]) {
+			const { status } = await edit(body);
+			assert.strictEqual(status, 200, JSON.stringify(body));
+			assert.deepStrictEqual(await saved(), before, JSON.stringify(body));
+		}
+	});
+
 	test('settings that don’t exist are ignored', async () => {
 		const { status } = await edit({ notASetting: 'x', autoSyncEnabled: true });
 		const settings = await getSettings();
@@ -204,15 +234,11 @@ describe('changing settings', () => {
 		assert.strictEqual((await getSettings(otherUser.token)).theme.color, 'green-500');
 	});
 
-	test(
-		'sending your own id along is fine',
-		{ todo: 'Known bug: refused with "Changing userId is not allowed", since text is compared to an ObjectId' },
-		async () => {
-			const { status } = await edit({ userId: user._id.toString(), theme: { color: 'red-500' } });
-			assert.strictEqual(status, 200);
-			assert.strictEqual((await getSettings()).theme.color, 'red-500');
-		}
-	);
+	test('sending your own id along is fine', async () => {
+		const { status } = await edit({ userId: user._id.toString(), theme: { color: 'red-500' } });
+		assert.strictEqual(status, 200);
+		assert.strictEqual((await getSettings()).theme.color, 'red-500');
+	});
 });
 
 describe('counting documents', () => {

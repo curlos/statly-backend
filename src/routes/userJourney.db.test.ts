@@ -182,8 +182,7 @@ test('a user moves everything to a new account with a backup and deletes the old
 	// They delete the old account, which leaves the new one as it was
 	const deleted = await call('DELETE', '/users/delete-account', { token: first.token, body: { password: PASSWORD } });
 	assert.strictEqual(deleted.status, 200);
-	const { body: leftovers } = await get('/user-settings/document-counts', first.token);
-	assert.deepStrictEqual(leftovers, { focusRecords: 0, tasks: 0, projects: 0, projectGroups: 0 });
+	assert.strictEqual((await get('/user-settings/document-counts', first.token)).status, 401);
 	const login = (email: string) => call('POST', '/users/login', { body: { email, password: PASSWORD } });
 	assert.notStrictEqual((await login('first@test.com')).status, 200);
 	assert.strictEqual((await login('second@test.com')).status, 200);

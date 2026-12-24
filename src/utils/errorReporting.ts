@@ -1,12 +1,7 @@
 import * as Sentry from '@sentry/node';
 
 // Things that go wrong for an ordinary reason, so nobody has to look at them
-const EXPECTED_ERRORS = [
-	'Not allowed by CORS',
-	'TickTick cookie not set',
-	'Only image files are allowed!',
-	'File too large',
-];
+const EXPECTED_ERRORS = ['Not allowed by CORS', 'TickTick cookie not set', 'File too large'];
 const INTEGRATIONS = [
 	...['EventFilters', 'LinkedErrors', 'Dedupe', 'Http', 'RequestData', 'Context', 'ContextLines'],
 	...['OnUncaughtException', 'OnUnhandledRejection'],

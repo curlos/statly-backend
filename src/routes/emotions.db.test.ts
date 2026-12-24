@@ -166,6 +166,23 @@ describe('analyzing notes', () => {
 		assert.deepStrictEqual(await savedEmotions(otherUser, theirs), []);
 	});
 
+	test('only the records that were sent are changed, whatever ids the service answers with', async () => {
+		const sent = await addRecord(user, { note: 'Mine' });
+		const notSent = await addRecord(user, { note: 'Also mine' });
+		const theirs = await addRecord(otherUser, { note: 'Private' });
+		answerWith(
+			...[sent, notSent, theirs, 'not-an-id', undefined].map((id) => ({ id, skipped: false, emotions: JOY }))
+		);
+
+		const { status, body } = await analyze([sent]);
+
+		assert.strictEqual(status, 200);
+		assert.deepStrictEqual(body, { analyzed: 1, failed: 0 });
+		assert.deepStrictEqual(await savedEmotions(user, sent), JOY);
+		assert.deepStrictEqual(await savedEmotions(user, notSent), []);
+		assert.deepStrictEqual(await savedEmotions(otherUser, theirs), []);
+	});
+
 	test('asking only for another user’s records finds nothing', async () => {
 		const theirs = await addRecord(otherUser, { note: 'Private' });
 		const service = answerWith();

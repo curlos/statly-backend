@@ -7,6 +7,7 @@ interface IUser extends Document {
 	password: string;
 	name?: string;
 	profilePic?: string;
+	tokenVersion?: number;
 	isDemo?: boolean;
 	demoOriginalNewestFocusAt?: Date;
 	demoDaysShifted?: number;
@@ -46,6 +47,10 @@ const userSchema = new Schema<IUser>(
 		profilePic: {
 			type: String,
 			trim: true,
+		},
+		// Goes up when the password changes, which ends every older login. Without one it counts as 0.
+		tokenVersion: {
+			type: Number,
 		},
 		// The shared account behind guest mode
 		isDemo: {

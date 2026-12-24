@@ -82,7 +82,7 @@ router.post(
 				const archivedProjects = (await ProjectTickTick.find({
 					userId,
 					closed: true,
-				}).lean()) as IProjectTickTick[];
+				}).lean()) as unknown as IProjectTickTick[];
 				archivedProjectIds = archivedProjects.map((p) => p.id);
 			}
 
@@ -234,7 +234,7 @@ router.post('/ticktick/all', verifyToken, async (req: CustomRequest, res) => {
 			const archivedProjects = (await ProjectTickTick.find({
 				userId,
 				closed: true,
-			}).lean()) as IProjectTickTick[];
+			}).lean()) as unknown as IProjectTickTick[];
 			archivedProjectIds = archivedProjects.map((p) => p.id);
 		} else {
 			syncPromises.push(syncTickTickProjects(userId));

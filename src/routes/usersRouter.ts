@@ -1,14 +1,14 @@
 import express from 'express';
-import { Error as MongooseError } from 'mongoose';
 import bcrypt from 'bcryptjs';
-import jwt, { Secret } from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../models/UserModel';
 import UserSettings from '../models/UserSettingsModel';
 import cloudinary from '../config/cloudinary';
-import { upload } from '../middleware/multer';
-import { verifyToken } from '../middleware/verifyToken';
+import { uploadPicture } from '../middleware/multer';
+import { createToken, verifyToken } from '../middleware/verifyToken';
 import { CustomRequest } from '../interfaces/CustomRequest';
 import { shiftDemoDataIfStale } from '../utils/demoData.utils';
+import { startLoginAttempt } from '../utils/loginAttempts.utils';
 import FocusRecord from '../models/FocusRecord';
 import Task from '../models/TaskModel';
 import Project from '../models/ProjectModel';
@@ -45,54 +45,33 @@ const validatePassword = (password: string): { valid: boolean; message?: string 
 	return { valid: true };
 };
 
+// Checks that every value that was sent is text.
+const areText = (...values: unknown[]) => values.every((value) => !value || typeof value === 'string');
+
+// The only parts of a user that are ever sent to the browser.
+const toProfile = ({ _id, email, name, profilePic, createdAt }: InstanceType<typeof User>) => ({
+	_id,
+	email,
+	name,
+	profilePic,
+	createdAt,
+});
+
 const router = express.Router();
 
-router.get('/logged-in-user', async (req, res) => {
-	const token = req.headers.authorization?.split(' ')[1]; // Safely access the token
-
-	if (!token) {
-		return res.status(401).json({ message: 'No token provided' });
-	}
-
+router.get('/logged-in-user', verifyToken, async (req: CustomRequest, res) => {
 	try {
-		const JWT_SECRET = process.env.JWT_SECRET as Secret;
-		if (!JWT_SECRET) {
-			reportError(new Error('JWT_SECRET is not set'));
-			return res.status(500).json({ message: 'JWT secret is not defined' });
-		}
-
-		const decoded = jwt.verify(token, JWT_SECRET); // Use JWT_SECRET safely
-
-		if (typeof decoded !== 'object' || !decoded.userId) {
-			return res.status(401).json({ message: 'Invalid token' });
-		}
-
-		const user = await User.findById(decoded.userId);
+		const user = await User.findById(req.user!.userId);
 		if (!user) {
 			return res.status(404).json({ message: 'User not found' });
 		}
 
-		if (decoded.isGuest) {
+		if (req.user!.isGuest) {
 			await shiftDemoDataIfStale(user);
 		}
 
-		res.json({
-			_id: user._id,
-			email: user.email,
-			name: user.name,
-			profilePic: user.profilePic,
-			createdAt: user.createdAt,
-			isGuest: !!decoded.isGuest,
-		});
+		res.json({ ...toProfile(user), isGuest: !!req.user!.isGuest });
 	} catch (error) {
-		// A CastError is a token whose user id isn't a real id, and a SyntaxError one with unreadable contents
-		if (
-			error instanceof jwt.JsonWebTokenError ||
-			error instanceof MongooseError.CastError ||
-			error instanceof SyntaxError
-		) {
-			return res.status(401).json({ message: error.message });
-		}
 		reportError(error);
 		return res.status(500).json({ message: 'Failed to retrieve user details' });
 	}
@@ -105,6 +84,9 @@ router.post('/register', async (req, res) => {
 		// Validate all fields are present
 		if (!name || !email || !password) {
 			return res.status(400).json({ message: 'Name, email, and password are required.' });
+		}
+		if (!areText(name, email, password)) {
+			return res.status(400).json({ message: 'Name, email, and password must be text.' });
 		}
 
 		// Trim and validate name
@@ -207,18 +189,12 @@ router.post('/register', async (req, res) => {
 		await userSettings.save();
 
 		// Create a JWT token for the newly registered user
-		const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET || '', { expiresIn: '30d' });
+		const token = createToken(user, { expiresIn: '30d' });
 
-		res.status(201).json({
-			token,
-			user,
-		});
+		res.status(201).json({ token, user: toProfile(user) });
 	} catch (error) {
 		reportError(error);
-		res.status(500).json({
-			message: 'Server error',
-			error: error instanceof Error ? error.message : 'An error creating user',
-		});
+		res.status(500).json({ message: 'Server error' });
 	}
 });
 
@@ -230,11 +206,19 @@ router.post('/login', async (req, res) => {
 		if (!email || !password) {
 			return res.status(400).json({ message: 'Email and password are required' });
 		}
+		if (!areText(email, password)) {
+			return res.status(400).json({ message: 'Email and password must be text' });
+		}
 
 		// Trim and validate email format
 		const trimmedEmail = email.trim().toLowerCase();
 		if (!validateEmail(trimmedEmail)) {
 			return res.status(400).json({ message: 'Please provide a valid email address.' });
+		}
+
+		const attempt = await startLoginAttempt(req, trimmedEmail);
+		if (!attempt.isAllowed) {
+			return res.status(429).json({ message: 'Too many tries. Please wait 15 minutes and try again.' });
 		}
 
 		// Check if the user exists (using lowercase for comparison)
@@ -249,24 +233,15 @@ router.post('/login', async (req, res) => {
 			return res.status(401).json({ message: 'Invalid email or password' });
 		}
 
-		// User is valid, create a JWT token
-		const token = jwt.sign(
-			{ userId: user._id },
-			process.env.JWT_SECRET || '',
-			// TODO: Investigate this later and have BOTH an access token and refresh token. For now though it's annoying for it to be deleted everytime so expires in will be longer. But later on when it's fixed, it should be at most an hour or so.
-			{ expiresIn: '30d' }
-		);
+		await attempt.succeed();
 
-		res.json({
-			token,
-			user,
-		});
+		// User is valid, create a JWT token
+		const token = createToken(user, { expiresIn: '30d' });
+
+		res.json({ token, user: toProfile(user) });
 	} catch (error) {
 		reportError(error);
-		res.status(500).json({
-			message: 'Server error',
-			error: error instanceof Error ? error.message : 'An error logging in user',
-		});
+		res.status(500).json({ message: 'Server error' });
 	}
 });
 
@@ -283,28 +258,16 @@ router.post('/guest', async (req, res) => {
 			return res.status(503).json({ message: 'The demo is updating right now. Please try again in a moment.' });
 		}
 
-		const token = jwt.sign({ userId: user._id, isGuest: true }, process.env.JWT_SECRET || '', { expiresIn: '24h' });
+		const token = createToken(user, { isGuest: true, expiresIn: '24h' });
 
-		res.json({
-			token,
-			user: {
-				_id: user._id,
-				email: user.email,
-				name: user.name,
-				profilePic: user.profilePic,
-				createdAt: user.createdAt,
-			},
-		});
+		res.json({ token, user: toProfile(user) });
 	} catch (error) {
 		reportError(error);
-		res.status(500).json({
-			message: 'Server error',
-			error: error instanceof Error ? error.message : 'An error logging in as a guest',
-		});
+		res.status(500).json({ message: 'Server error' });
 	}
 });
 
-router.put('/update-profile', verifyToken, upload.single('profilePic'), async (req: CustomRequest, res) => {
+router.put('/update-profile', verifyToken, uploadPicture('profilePic'), async (req: CustomRequest, res) => {
 	try {
 		const userId = req.user?.userId;
 		const { name, email, currentPassword } = req.body;
@@ -312,6 +275,9 @@ router.put('/update-profile', verifyToken, upload.single('profilePic'), async (r
 
 		if (!userId) {
 			return res.status(401).json({ message: 'Unauthorized' });
+		}
+		if (!areText(name, email, currentPassword)) {
+			return res.status(400).json({ message: 'Name, email and password must be text' });
 		}
 
 		const user = await User.findById(userId);
@@ -340,7 +306,7 @@ router.put('/update-profile', verifyToken, upload.single('profilePic'), async (r
 
 			// Check email uniqueness
 			const existingUser = await User.findOne({ email: trimmedEmail });
-			if (existingUser && existingUser._id.toString() !== userId) {
+			if (existingUser && !existingUser._id.equals(userId)) {
 				return res.status(400).json({ message: 'Email already in use' });
 			}
 
@@ -393,19 +359,10 @@ router.put('/update-profile', verifyToken, upload.single('profilePic'), async (r
 			await user.save();
 		}
 
-		res.json({
-			_id: user._id,
-			email: user.email,
-			name: user.name,
-			profilePic: user.profilePic,
-			createdAt: user.createdAt,
-		});
+		res.json(toProfile(user));
 	} catch (error) {
 		reportError(error);
-		res.status(500).json({
-			message: 'Server error',
-			error: error instanceof Error ? error.message : 'Failed to update profile',
-		});
+		res.status(500).json({ message: 'Server error' });
 	}
 });
 
@@ -420,6 +377,9 @@ router.put('/update-password', verifyToken, async (req: CustomRequest, res) => {
 
 		if (!currentPassword || !newPassword) {
 			return res.status(400).json({ message: 'Current password and new password are required' });
+		}
+		if (!areText(currentPassword, newPassword)) {
+			return res.status(400).json({ message: 'Passwords must be text' });
 		}
 
 		const user = await User.findById(userId);
@@ -445,17 +405,21 @@ router.put('/update-password', verifyToken, async (req: CustomRequest, res) => {
 			return res.status(400).json({ message: passwordValidation.message });
 		}
 
+		// Saves only if the password is still the one checked above, so two changes at once can't both go through
+		user.$where = { password: user.password };
 		// Update password (will be hashed by pre-save hook)
 		user.password = newPassword;
+		// Logs out every other device. This one gets a new token.
+		user.$inc('tokenVersion', 1);
 		await user.save();
 
-		res.json({ message: 'Password updated successfully' });
+		res.json({ message: 'Password updated successfully', token: createToken(user, { expiresIn: '30d' }) });
 	} catch (error) {
+		if (error instanceof mongoose.Error.DocumentNotFoundError) {
+			return res.status(401).json({ message: 'Invalid current password' });
+		}
 		reportError(error);
-		res.status(500).json({
-			message: 'Server error',
-			error: error instanceof Error ? error.message : 'Failed to update password',
-		});
+		res.status(500).json({ message: 'Server error' });
 	}
 });
 
@@ -471,6 +435,9 @@ router.delete('/delete-account', verifyToken, async (req: CustomRequest, res) =>
 
 		if (!password) {
 			return res.status(400).json({ message: 'Password is required' });
+		}
+		if (!areText(password)) {
+			return res.status(400).json({ message: 'Password must be text' });
 		}
 
 		const user = await User.findById(userId);
@@ -507,10 +474,7 @@ router.delete('/delete-account', verifyToken, async (req: CustomRequest, res) =>
 		res.json({ message: 'Account deleted successfully' });
 	} catch (error) {
 		reportError(error);
-		res.status(500).json({
-			message: 'Server error',
-			error: error instanceof Error ? error.message : 'Failed to delete account',
-		});
+		res.status(500).json({ message: 'Server error' });
 	}
 });
 

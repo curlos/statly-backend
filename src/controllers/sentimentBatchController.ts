@@ -96,9 +96,11 @@ export async function analyzeNoteEmotionsCore(
 	// Update database with results using bulk operation
 	const bulkOperations = [];
 	let failedCount = 0;
+	const sentIds = new Set(recordsData.map(({ id }) => id));
 
 	for (const analysisResult of analysisResults) {
-		if (analysisResult.skipped) {
+		// Only saved on the records that were sent
+		if (analysisResult.skipped || !sentIds.has(analysisResult.id)) {
 			continue;
 		}
 
@@ -112,7 +114,7 @@ export async function analyzeNoteEmotionsCore(
 
 		bulkOperations.push({
 			updateOne: {
-				filter: { _id: new mongoose.Types.ObjectId(analysisResult.id) },
+				filter: { _id: new mongoose.Types.ObjectId(analysisResult.id), userId },
 				update: {
 					$set: {
 						emotions: analysisResult.emotions,
