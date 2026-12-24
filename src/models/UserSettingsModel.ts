@@ -122,7 +122,7 @@ const UserSettingsSchema = new Schema(
 			customColor: { type: String, default: '#3b82f6' },
 			useCustomColor: { type: Boolean, default: false },
 			favoriteCustomColors: { type: [String], default: [] },
-			uiTheme: { type: String, default: 'warzone' },
+			uiTheme: { type: String, default: 'steel-amber' },
 		},
 		tickTickCookie: { type: String, default: '' },
 		tickTickInboxProjectId: { type: String, default: '' },
@@ -250,6 +250,7 @@ const UserSettingsSchema = new Schema(
 					},
 				},
 			},
+			// The page is gone, but its saved settings are kept
 			forest: {
 				landStyle: { type: String, default: 'auto' },
 				hemisphere: { type: String, default: 'auto' },

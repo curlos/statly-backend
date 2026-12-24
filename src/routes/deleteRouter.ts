@@ -6,6 +6,7 @@ import Task from '../models/TaskModel';
 import Project from '../models/ProjectModel';
 import ProjectGroupTickTick from '../models/ProjectGroupModel';
 import SyncMetadata from '../models/SyncMetadataModel';
+import { reportError } from '../utils/errorReporting';
 const router = express.Router();
 
 // Delete single focus record by ID for logged in user
@@ -26,6 +27,7 @@ router.delete('/focus-record/:id', verifyToken, async (req: CustomRequest, res) 
 			message: 'Focus record deleted successfully',
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });
@@ -51,6 +53,7 @@ router.post('/tasks/bulk-delete', verifyToken, async (req: CustomRequest, res) =
 			message: `${result.deletedCount} task(s) deleted successfully`,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : error,
 		});
@@ -84,6 +87,7 @@ router.delete('/focus-records', verifyToken, async (req: CustomRequest, res) => 
 			message: 'Focus records deleted successfully',
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });
@@ -109,6 +113,7 @@ router.delete('/tasks', verifyToken, async (req: CustomRequest, res) => {
 			message: 'Tasks deleted successfully',
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });
@@ -134,6 +139,7 @@ router.delete('/projects', verifyToken, async (req: CustomRequest, res) => {
 			message: 'Projects deleted successfully',
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });
@@ -157,6 +163,7 @@ router.delete('/project-groups', verifyToken, async (req: CustomRequest, res) =>
 			message: 'Project groups deleted successfully',
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });
@@ -187,6 +194,7 @@ router.delete('/all', verifyToken, async (req: CustomRequest, res) => {
 			message: 'All documents deleted successfully',
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({ message: error instanceof Error ? error.message : error });
 	}
 });

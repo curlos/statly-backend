@@ -16,14 +16,6 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const DAYS_BEHIND = 10;
 
-let connected = false;
-const hasDb = (t: { skip: (message?: string) => void }) => {
-	if (!connected) {
-		t.skip('MongoDB is not running');
-	}
-	return connected;
-};
-
 // The newest focus record is 10 days and 3 hours old, so the demo data needs to move exactly 10 days
 const originalNewest = new Date(Date.now() - DAYS_BEHIND * DAY - 3 * 60 * 60 * 1000);
 const daysFromNewest = (days: number) => new Date(originalNewest.getTime() + days * DAY);
@@ -77,23 +69,18 @@ const getTask = (userId: Types.ObjectId, id: string) => Task.collection.findOne(
 
 describe('demo account dates', () => {
 	before(async () => {
-		connected = await connectTestDb();
+		await connectTestDb();
 	});
 
 	after(async () => {
-		if (connected) {
-			await disconnectTestDb();
-		}
+		await disconnectTestDb();
 	});
 
 	beforeEach(async () => {
-		if (connected) {
-			await clearTestDb();
-		}
+		await clearTestDb();
 	});
 
-	test('moves every date by the same whole days, so the newest record lands just before now', async (t) => {
-		if (!hasDb(t)) return;
+	test('moves every date by the same whole days, so the newest record lands just before now', async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -121,8 +108,7 @@ describe('demo account dates', () => {
 		assert.strictEqual(saved?.demoDaysShifted, DAYS_BEHIND);
 	});
 
-	test('leaves empty and missing dates empty and missing', async (t) => {
-		if (!hasDb(t)) return;
+	test('leaves empty and missing dates empty and missing', async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -137,8 +123,7 @@ describe('demo account dates', () => {
 		assert.deepStrictEqual(noTasks?.tasks, []);
 	});
 
-	test("doesn't touch anyone else's data or a normal account", async (t) => {
-		if (!hasDb(t)) return;
+	test("doesn't touch anyone else's data or a normal account", async () => {
 		const demo = await createUser('demo@example.com', true);
 		const other = await createUser('other@example.com', false);
 		await seedData(demo._id);
@@ -155,8 +140,7 @@ describe('demo account dates', () => {
 		assert.strictEqual((await User.findById(other._id))?.demoDaysShifted, 0);
 	});
 
-	test("doesn't shift again when nothing new is due", async (t) => {
-		if (!hasDb(t)) return;
+	test("doesn't shift again when nothing new is due", async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -170,8 +154,7 @@ describe('demo account dates', () => {
 		assert.strictEqual((await User.findById(user._id))?.demoDaysShifted, DAYS_BEHIND);
 	});
 
-	test('only shifts once when several guests arrive at the same time', async (t) => {
-		if (!hasDb(t)) return;
+	test('only shifts once when several guests arrive at the same time', async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -187,8 +170,7 @@ describe('demo account dates', () => {
 		assert.strictEqual((await User.findById(user._id))?.demoDaysShifted, DAYS_BEHIND);
 	});
 
-	test('only moves forward the days that are new when it has been shifted before', async (t) => {
-		if (!hasDb(t)) return;
+	test('only moves forward the days that are new when it has been shifted before', async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -203,8 +185,7 @@ describe('demo account dates', () => {
 		assert.strictEqual((await User.findById(user._id))?.demoDaysShifted, DAYS_BEHIND);
 	});
 
-	test('moving back the days that were shifted restores the original dates', async (t) => {
-		if (!hasDb(t)) return;
+	test('moving back the days that were shifted restores the original dates', async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -222,8 +203,7 @@ describe('demo account dates', () => {
 		assert.ok(!('startDate' in (open as object)));
 	});
 
-	test('a shift that fails halfway changes nothing, and the next one finishes the job', async (t) => {
-		if (!hasDb(t)) return;
+	test('a shift that fails halfway changes nothing, and the next one finishes the job', async () => {
 		const user = await createUser('demo@example.com', true);
 		await seedData(user._id);
 
@@ -259,8 +239,7 @@ describe('demo account dates', () => {
 	});
 
 	describe('restoring the demo account', () => {
-		test('puts the original dates back and turns the demo off so nothing shifts them again', async (t) => {
-			if (!hasDb(t)) return;
+		test('puts the original dates back and turns the demo off so nothing shifts them again', async () => {
 			const user = await createUser('demo@example.com', true);
 			await seedData(user._id);
 			await shiftDemoDataIfStale(user);
@@ -289,8 +268,7 @@ describe('demo account dates', () => {
 			);
 		});
 
-		test('is found by email, so it works after the demo has been turned off', async (t) => {
-			if (!hasDb(t)) return;
+		test('is found by email, so it works after the demo has been turned off', async () => {
 			const user = await createUser('demo@example.com', false);
 			await seedData(user._id);
 
@@ -298,8 +276,7 @@ describe('demo account dates', () => {
 			await assert.rejects(restoreDemoDates('nobody@example.com'), /No user found/);
 		});
 
-		test('a restore that fails halfway changes nothing, so it can just be run again', async (t) => {
-			if (!hasDb(t)) return;
+		test('a restore that fails halfway changes nothing, so it can just be run again', async () => {
 			const user = await createUser('demo@example.com', true);
 			await seedData(user._id);
 			await shiftDemoDataIfStale(user);
@@ -326,8 +303,7 @@ describe('demo account dates', () => {
 			);
 		});
 
-		test('waits for a shift that is part way through, then restores everything it moved', async (t) => {
-			if (!hasDb(t)) return;
+		test('waits for a shift that is part way through, then restores everything it moved', async () => {
 			const user = await createUser('demo@example.com', true);
 			await seedData(user._id);
 
@@ -377,8 +353,7 @@ describe('demo account dates', () => {
 		const targetIds = async (userId: Types.ObjectId) =>
 			(await target().find({ userId }).toArray()).map((document) => document.name).sort();
 
-		test('makes the target match the source, keeping other users and removing what the demo no longer has', async (t) => {
-			if (!hasDb(t)) return;
+		test('makes the target match the source, keeping other users and removing what the demo no longer has', async () => {
 			const userId = new Types.ObjectId();
 			const otherUserId = new Types.ObjectId();
 			const [a, b, c] = [new Types.ObjectId(), new Types.ObjectId(), new Types.ObjectId()];
@@ -400,8 +375,7 @@ describe('demo account dates', () => {
 			assert.deepStrictEqual(await targetIds(otherUserId), ['someone-else']);
 		});
 
-		test('leaves what the target has alone when putting the new documents in fails', async (t) => {
-			if (!hasDb(t)) return;
+		test('leaves what the target has alone when putting the new documents in fails', async () => {
 			const userId = new Types.ObjectId();
 			await source().insertMany([{ _id: new Types.ObjectId(), userId, name: 'new' }]);
 			await target().insertMany([
@@ -418,8 +392,7 @@ describe('demo account dates', () => {
 			assert.deepStrictEqual(await targetIds(userId), ['old-1', 'old-2']);
 		});
 
-		test('copies nothing and clears nothing it should keep when the source has no documents for the user', async (t) => {
-			if (!hasDb(t)) return;
+		test('copies nothing and clears nothing it should keep when the source has no documents for the user', async () => {
 			const userId = new Types.ObjectId();
 			await target().insertMany([{ _id: new Types.ObjectId(), userId, name: 'old' }]);
 
@@ -431,8 +404,7 @@ describe('demo account dates', () => {
 	describe('checking the demo account has no TickTick cookie', () => {
 		const settings = () => mongoose.connection.collection('cookieCheckSettings');
 
-		test('stops when a cookie is saved, whatever it is, and passes when there is none', async (t) => {
-			if (!hasDb(t)) return;
+		test('stops when a cookie is saved, whatever it is, and passes when there is none', async () => {
 			const userId = new Types.ObjectId();
 
 			await assert.doesNotReject(assertNoSavedCookie(settings(), userId), 'no settings at all');

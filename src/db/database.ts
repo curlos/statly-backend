@@ -32,6 +32,8 @@ export const connectDB = async () => {
 		console.log('⏳ Connecting to MongoDB...');
 		cached.promise = mongoose.connect(process.env.ATLAS_URI!, {
 			bufferCommands: false,
+			// The default of 30 seconds is longer than the uptime check waits
+			serverSelectionTimeoutMS: 10_000,
 		});
 	}
 

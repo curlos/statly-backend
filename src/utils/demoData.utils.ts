@@ -4,6 +4,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import FocusRecord from '../models/FocusRecord';
 import Task from '../models/TaskModel';
 import User from '../models/UserModel';
+import { reportError } from './errorReporting';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -105,6 +106,7 @@ export const shiftDemoDataIfStale = async (user: DemoUser) => {
 		return true;
 	} catch (error) {
 		console.error('Failed to shift demo data:', error);
+		reportError(error);
 		return false;
 	} finally {
 		await session.endSession();

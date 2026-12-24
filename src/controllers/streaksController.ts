@@ -7,6 +7,7 @@ import {
 } from '../services/streaksService';
 import { parseBaseQueryParams } from '../utils/queryParams.utils';
 import { getGuestRingsOverride } from '../utils/guestSettings.utils';
+import { reportError } from '../utils/errorReporting';
 
 /**
  * GET /api/streaks/today
@@ -21,6 +22,7 @@ export async function getTodayFocus(req: CustomRequest, res: Response) {
 	} catch (error) {
 		console.error('Error in getTodayFocus:', error);
 		const message = error instanceof Error ? error.message : 'An error occurred';
+		reportError(error);
 		res.status(500).json({ error: message });
 	}
 }
@@ -38,6 +40,7 @@ export async function getStreakHistory(req: CustomRequest, res: Response) {
 	} catch (error) {
 		console.error('Error in getStreakHistory:', error);
 		const message = error instanceof Error ? error.message : 'An error occurred';
+		reportError(error);
 		res.status(500).json({ error: message });
 	}
 }
@@ -56,6 +59,7 @@ export async function getCombinedStreakHistory(req: CustomRequest, res: Response
 	} catch (error: unknown) {
 		console.error('Error in getCombinedStreakHistory:', error);
 		const message = error instanceof Error ? error.message : 'An unknown error occurred';
+		reportError(error);
 		res.status(500).json({ error: message });
 	}
 }

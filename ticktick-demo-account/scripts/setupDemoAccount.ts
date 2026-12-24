@@ -34,10 +34,10 @@ const main = async () => {
 		{ $set: { completedTime: newestFocusAt } }
 	);
 
-	// Syncing would bring back the old dates so the account shouldn't be able to sync, and guests start on the default Warzone theme
+	// Syncing would bring back the old dates so the account shouldn't be able to sync, and guests start on the default Steel & Amber theme
 	await UserSettings.updateOne(
 		{ userId },
-		{ $set: { tickTickCookie: '', autoSyncEnabled: false, 'theme.uiTheme': 'warzone' } }
+		{ $set: { tickTickCookie: '', autoSyncEnabled: false, 'theme.uiTheme': 'steel-amber' } }
 	);
 
 	// Guests can't run the analysis themselves so the emotion tags need to be there already

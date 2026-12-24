@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { CustomRequest } from '../interfaces/CustomRequest';
 import { getFocusHoursMedals, getCompletedTasksMedals } from '../services/medalsService';
 import { parseMedalsQueryParams } from '../utils/queryParams.utils';
+import { reportError } from '../utils/errorReporting';
 
 /**
  * GET /focus-records/medals - Fetch focus hours medals with filtering
@@ -18,6 +19,7 @@ export async function getFocusMedalsHandler(req: CustomRequest, res: Response) {
 		const result = await getFocusHoursMedals(queryParams, userId);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching focus medals.',
 		});
@@ -39,6 +41,7 @@ export async function getTasksMedalsHandler(req: CustomRequest, res: Response) {
 		const result = await getCompletedTasksMedals(queryParams, userId);
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching tasks medals.',
 		});

@@ -11,7 +11,7 @@ The Express API behind [Statly](https://github.com/curlos/statly), a web app tha
 - **Emotion tagging:** sends focus notes in batches to a Python service ([emotion-analyzer](https://huggingface.co/spaces/curlos/emotion-analyzer), FastAPI + a Hugging Face model) and stores the emotion on each record.
 - **Accounts and guest mode:** JWT authentication, bcrypt password hashing and account deletion. Guest tokens are read-only, and the demo data's dates are shifted to stay current inside a MongoDB transaction, so several guests arriving at once can't corrupt it.
 
-68 REST endpoints across focus records, tasks, projects, stats, streaks, sync, import, settings and users.
+57 REST endpoints across focus records, tasks, projects, stats, streaks, sync, import, settings and users.
 
 ## Technical challenges
 

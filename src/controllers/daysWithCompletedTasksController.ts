@@ -5,6 +5,7 @@ import {
 	parseDaysWithCompletedTasksQueryParams,
 	parseExportDaysWithCompletedTasksQueryParams,
 } from '../utils/queryParams.utils';
+import { reportError } from '../utils/errorReporting';
 
 /**
  * GET /days-with-completed-tasks - Returns completed tasks grouped by date with pagination
@@ -23,6 +24,7 @@ export async function getDaysWithCompletedTasksHandler(req: CustomRequest, res: 
 		// Return success response
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching days with completed tasks.',
 		});
@@ -46,6 +48,7 @@ export async function exportDaysWithCompletedTasksHandler(req: CustomRequest, re
 		// Return success response
 		res.status(200).json(result);
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred exporting days with completed tasks.',
 		});

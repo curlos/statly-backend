@@ -4,6 +4,7 @@ import FocusRecord from '../models/FocusRecord';
 import mongoose, { Types } from 'mongoose';
 import { crossesMidnightInTimezone } from '../utils/timezone.utils';
 import { executeBatchedBulkWrite } from '../utils/bulkWrite.utils';
+import { reportError } from '../utils/errorReporting';
 
 interface RevalidationResult {
 	updated: number;
@@ -135,6 +136,7 @@ export async function revalidateCrossesMidnightHandler(req: CustomRequest, res: 
 		console.error('Error revalidating crossesMidnight:', error);
 		const message = error instanceof Error ? error.message : 'An error occurred during revalidation';
 
+		reportError(error);
 		res.status(500).json({
 			message,
 			updated: 0,

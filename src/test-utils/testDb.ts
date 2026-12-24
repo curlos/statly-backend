@@ -1,10 +1,16 @@
+import './setupEnv';
+import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+import { assertLocalMongoUri } from './localOnly';
+import { startMongoServer } from './mongoServer';
 
-// Tests that need a database use a throwaway one on the local MongoDB (or the server in TEST_MONGO_URI) and delete it afterwards. They need a replica set, since some of them use transactions. When nothing is configured they are skipped if there is no MongoDB running, but asking for a server with TEST_MONGO_URI and not being able to reach it is an error.
+// Each test file gets its own throwaway database on the temporary MongoDB that runTests.ts started (TEST_MONGO_URI), and deletes it afterwards. A file that's run on its own starts one itself.
 const TEST_DB_PREFIX = 'statly-test-';
 const STALE_AFTER_MS = 5 * 60 * 1000;
 
-// A run that is stopped partway, like when a file watcher restarts it, never gets to delete its database. So each run clears out the ones left behind by earlier runs. Only databases named like the throwaway ones (with the time they were made in the name) that are well past any run's length are touched, and it's skipped quietly if the server doesn't allow listing databases.
+let ownServer: MongoMemoryReplSet | undefined;
+
+// Clears out throwaway databases left behind by runs that were stopped, for when TEST_MONGO_URI is a MongoDB that keeps running. Only touches databases with this prefix that are well past any run's length.
 const dropStaleTestDbs = async () => {
 	try {
 		const client = mongoose.connection.getClient();
@@ -21,24 +27,20 @@ const dropStaleTestDbs = async () => {
 	}
 };
 
+// Fails when there's no database to use, so database tests are never skipped without anyone noticing.
 export const connectTestDb = async () => {
-	const configuredUri = process.env.TEST_MONGO_URI;
-	const dbName = `${TEST_DB_PREFIX}${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-
-	try {
-		// The name is an option so it replaces any database named in the URI, along with keeping its other options
-		await mongoose.connect(configuredUri || 'mongodb://localhost:27017', {
-			dbName,
-			serverSelectionTimeoutMS: 2000,
-		});
-		await dropStaleTestDbs();
-		return true;
-	} catch (error) {
-		if (configuredUri) {
-			throw error;
-		}
-		return false;
+	let uri = process.env.TEST_MONGO_URI;
+	if (!uri) {
+		ownServer = await startMongoServer();
+		uri = ownServer.getUri();
 	}
+	assertLocalMongoUri(uri);
+
+	// The name is an option so it replaces any database named in the URI, along with keeping its other options
+	const dbName = `${TEST_DB_PREFIX}${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+	// Not waiting for each write to reach the disk makes the tests about twice as fast, and nothing here has to be kept
+	await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000, w: 1, journal: false });
+	await dropStaleTestDbs();
 };
 
 export const clearTestDb = async () => {
@@ -51,4 +53,6 @@ export const disconnectTestDb = async () => {
 		await mongoose.connection.dropDatabase();
 	}
 	await mongoose.disconnect();
+	await ownServer?.stop();
+	ownServer = undefined;
 };

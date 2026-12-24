@@ -20,15 +20,8 @@ import { clearTestDb, connectTestDb, disconnectTestDb } from '../test-utils/test
 const SECRET = 'test-secret';
 const PASSWORD = 'Aa1!aaaa';
 
-let connected = false;
 let server: Server;
 let baseUrl = '';
-const hasDb = (t: { skip: (message?: string) => void }) => {
-	if (!connected) {
-		t.skip('MongoDB is not running');
-	}
-	return connected;
-};
 
 const tokenFor = (userId: Types.ObjectId, isGuest = false) =>
 	jwt.sign({ userId, ...(isGuest ? { isGuest } : {}) }, SECRET, { expiresIn: '1h' });
@@ -88,10 +81,7 @@ describe('deleting an account', () => {
 		// Stops the app from connecting to the real database and listening on its port
 		process.env.VERCEL = '1';
 
-		connected = await connectTestDb();
-		if (!connected) {
-			return;
-		}
+		await connectTestDb();
 
 		const { default: app } = await import('../app');
 		server = app.listen(0);
@@ -100,24 +90,19 @@ describe('deleting an account', () => {
 
 	after(async () => {
 		server?.close();
-		if (connected) {
-			await disconnectTestDb();
-		}
+		await disconnectTestDb();
 	});
 
 	beforeEach(async () => {
 		deleteFromCloudinary = mock.method(cloudinary.api, 'delete_resources_by_prefix', async () => ({}));
-		if (connected) {
-			await clearTestDb();
-		}
+		await clearTestDb();
 	});
 
 	afterEach(() => {
 		mock.restoreAll();
 	});
 
-	test('needs a password', async (t) => {
-		if (!hasDb(t)) return;
+	test('needs a password', async () => {
 		const user = await createUser('a@test.com');
 		await seedUserData(user._id);
 
@@ -128,8 +113,7 @@ describe('deleting an account', () => {
 		assert.strictEqual(await countUserData(user._id), SEEDED_DOCUMENT_COUNT);
 	});
 
-	test('keeps everything when the password is wrong', async (t) => {
-		if (!hasDb(t)) return;
+	test('keeps everything when the password is wrong', async () => {
 		const user = await createUser('a@test.com');
 		await seedUserData(user._id);
 
@@ -142,8 +126,7 @@ describe('deleting an account', () => {
 		assert.strictEqual(deleteFromCloudinary.mock.callCount(), 0);
 	});
 
-	test('deletes the user, all of their data and their Cloudinary folder, but no one else’s', async (t) => {
-		if (!hasDb(t)) return;
+	test('deletes the user, all of their data and their Cloudinary folder, but no one else’s', async () => {
 		const user = await createUser('a@test.com');
 		const otherUser = await createUser('b@test.com');
 		await seedUserData(user._id);
@@ -160,8 +143,27 @@ describe('deleting an account', () => {
 		assert.strictEqual(await countUserData(otherUser._id), SEEDED_DOCUMENT_COUNT);
 	});
 
-	test('still deletes the account when Cloudinary fails', async (t) => {
-		if (!hasDb(t)) return;
+	test('refuses a password that is not text', async () => {
+		const user = await createUser('a@test.com');
+
+		const { status, body } = await deleteAccount(tokenFor(user._id), { password: { $ne: null } });
+
+		assert.strictEqual(status, 400);
+		assert.strictEqual(body.message, 'Password must be text');
+		assert.ok(await User.exists({ _id: user._id }));
+	});
+
+	test('the login stops working right after', async () => {
+		const user = await createUser('a@test.com');
+		await deleteAccount(tokenFor(user._id), { password: PASSWORD });
+
+		const { status, body } = await deleteAccount(tokenFor(user._id), { password: PASSWORD });
+
+		assert.strictEqual(status, 401);
+		assert.strictEqual(body.message, 'Invalid token');
+	});
+
+	test('still deletes the account when Cloudinary fails', async () => {
 		const user = await createUser('a@test.com');
 		mock.method(console, 'error', () => undefined);
 		deleteFromCloudinary.mock.mockImplementation(async () => {
@@ -174,8 +176,7 @@ describe('deleting an account', () => {
 		assert.strictEqual(await User.exists({ _id: user._id }), null);
 	});
 
-	test('is not allowed for guests', async (t) => {
-		if (!hasDb(t)) return;
+	test('is not allowed for guests', async () => {
 		const user = await createUser('a@test.com');
 
 		const { status } = await deleteAccount(tokenFor(user._id, true), { password: PASSWORD });

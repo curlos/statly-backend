@@ -1,22 +1,18 @@
 import express from 'express';
 import { getFocusChallengesHandler } from '../controllers/challengesController';
 import { revalidateCrossesMidnightHandler } from '../controllers/crossesMidnightBatchController';
-import {
-	getFocusRecordsHandler,
-	exportFocusRecordsHandler,
-	getForestTreesHandler,
-} from '../controllers/focusRecordsController';
+import { getFocusRecordsHandler, exportFocusRecordsHandler } from '../controllers/focusRecordsController';
 import { getFocusMedalsHandler } from '../controllers/medalsController';
 import { getFocusRecordsNeedingSentiment, analyzeNoteEmotionsHandler } from '../controllers/sentimentBatchController';
 import { CustomRequest } from '../interfaces/CustomRequest';
 import { verifyToken } from '../middleware/verifyToken';
 import FocusRecord from '../models/FocusRecord';
+import { reportError } from '../utils/errorReporting';
 
 const router = express.Router();
 
 router.get('/', verifyToken, getFocusRecordsHandler);
 router.get('/export', verifyToken, exportFocusRecordsHandler);
-router.get('/forest', verifyToken, getForestTreesHandler);
 router.get('/medals', verifyToken, getFocusMedalsHandler);
 router.get('/challenges', verifyToken, getFocusChallengesHandler);
 router.get('/analyze-sentiment/ids', verifyToken, getFocusRecordsNeedingSentiment);
@@ -52,6 +48,7 @@ router.get('/all', verifyToken, async (req: CustomRequest, res) => {
 			limit,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			message: error instanceof Error ? error.message : 'An error occurred fetching all focus records.',
 		});

@@ -6,20 +6,14 @@ import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import FocusRecord from '../models/FocusRecord';
 import Task from '../models/TaskModel';
+import User from '../models/UserModel';
 import { clearTestDb, connectTestDb, disconnectTestDb } from '../test-utils/testDb';
 
 const SECRET = 'test-secret';
 const HOUR = 60 * 60;
 
-let connected = false;
 let server: Server;
 let baseUrl = '';
-const hasDb = (t: { skip: (message?: string) => void }) => {
-	if (!connected) {
-		t.skip('MongoDB is not running');
-	}
-	return connected;
-};
 
 const userId = new Types.ObjectId();
 const token = jwt.sign({ userId }, SECRET, { expiresIn: '1h' });
@@ -86,10 +80,7 @@ describe('GET /stats/rankings', () => {
 		// Stops the app from connecting to the real database and listening on its port
 		process.env.VERCEL = '1';
 
-		connected = await connectTestDb();
-		if (!connected) {
-			return;
-		}
+		await connectTestDb();
 
 		const { default: app } = await import('../app');
 		server = app.listen(0);
@@ -98,19 +89,15 @@ describe('GET /stats/rankings', () => {
 
 	after(async () => {
 		server?.close();
-		if (connected) {
-			await disconnectTestDb();
-		}
+		await disconnectTestDb();
 	});
 
 	beforeEach(async () => {
-		if (connected) {
-			await clearTestDb();
-		}
+		await clearTestDb();
+		await User.collection.insertOne({ _id: userId });
 	});
 
-	test('ranks days by completed tasks, only counting the signed-in user', async (t) => {
-		if (!hasDb(t)) return;
+	test('ranks days by completed tasks, only counting the signed-in user', async () => {
 		await seedTasks();
 		await seedTasks(new Types.ObjectId());
 
@@ -126,8 +113,7 @@ describe('GET /stats/rankings', () => {
 		assert.strictEqual(body.totalItems, 4);
 	});
 
-	test('ranks days by focus time and includes the record count', async (t) => {
-		if (!hasDb(t)) return;
+	test('ranks days by focus time and includes the record count', async () => {
 		await seedFocusRecords();
 
 		const { status, body } = await get('/stats/rankings?type=focus&interval=day&timezone=UTC');
@@ -140,8 +126,7 @@ describe('GET /stats/rankings', () => {
 		]);
 	});
 
-	test('keeps 0-minute days that a long-running record spans', async (t) => {
-		if (!hasDb(t)) return;
+	test('keeps 0-minute days that a long-running record spans', async () => {
 		// 15 minutes of focus on Dec 8, but the record was left open until Dec 11
 		const start = new Date('2020-12-08T21:00:00Z');
 		const taskEnd = new Date('2020-12-08T21:15:00Z');
@@ -170,16 +155,13 @@ describe('GET /stats/rankings', () => {
 		);
 	});
 
-	test('rejects an invalid type, interval or sort', async (t) => {
-		if (!hasDb(t)) return;
-
+	test('rejects an invalid type, interval or sort', async () => {
 		assert.strictEqual((await get('/stats/rankings?type=bad&interval=day')).status, 400);
 		assert.strictEqual((await get('/stats/rankings?type=tasks&interval=bad')).status, 400);
 		assert.strictEqual((await get('/stats/rankings?type=tasks&interval=day&sort=bad')).status, 400);
 	});
 
-	test('requires a token', async (t) => {
-		if (!hasDb(t)) return;
+	test('requires a token', async () => {
 		assert.strictEqual((await get('/stats/rankings?type=tasks&interval=day', false)).status, 401);
 	});
 });

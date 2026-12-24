@@ -1,8 +1,10 @@
 import dotenv from 'dotenv';
 // src/index.ts
-import express from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import compression from 'compression';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
 import connectDB from './db/database'; // Import the connectDB function
 
 // Routes
@@ -16,12 +18,22 @@ import syncRouter from './routes/syncRouter';
 import projectsRouter from './routes/projectsRouter';
 import statsRouter from './routes/statsRouter';
 import importRouter from './routes/importRouter';
-import customImagesRouter from './routes/customImagesRouter';
-import customImageFoldersRouter from './routes/customImageFoldersRouter';
+import { reportError, startErrorReporting } from './utils/errorReporting';
 
 dotenv.config();
+startErrorReporting();
+
+if (!process.env.JWT_SECRET) {
+	console.error('❌ JWT_SECRET is not defined');
+	process.exit(1);
+}
+
+const HEALTH_TIMEOUT_MS = 5000;
 
 const app = express();
+
+// Security headers
+app.use(helmet());
 
 const allowedOrigins = [
 	'http://localhost:5173', // local frontend site
@@ -29,7 +41,7 @@ const allowedOrigins = [
 	'https://statly-pi.vercel.app', // deployed frontend site
 ].filter(Boolean); // Remove undefined/empty values
 
-// ✅ Dynamically allow based on origin
+// ✅ Dynamically allow based on origin. Also answers the preflight requests.
 app.use(
 	cors({
 		origin: (origin, callback) => {
@@ -42,9 +54,6 @@ app.use(
 		credentials: true, // Optional if using cookies/auth headers
 	})
 );
-
-// ✅ Handle preflight
-app.options('*', cors());
 
 // ✅ Connect to database once on startup (only for local development)
 if (!process.env.VERCEL) {
@@ -60,12 +69,22 @@ app.use(compression());
 
 app.use(express.json()); // Middleware to parse JSON bodies
 
-// Health check endpoint for warmup (no auth required)
-app.get('/health', (req, res) => {
-	res.status(200).json({
-		status: 'ok',
-		timestamp: new Date().toISOString(),
-	});
+// Answers 503 when the database can't be reached, so the uptime check notices (no login needed)
+app.get('/health', async (req, res) => {
+	let timer: NodeJS.Timeout | undefined;
+	try {
+		if (!mongoose.connection.db) throw new Error('Not connected to the database');
+		const timeout = new Promise((_, reject) => {
+			timer = setTimeout(() => reject(new Error('The database took too long to answer')), HEALTH_TIMEOUT_MS);
+		});
+		await Promise.race([mongoose.connection.db.admin().ping(), timeout]);
+		res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+	} catch (error) {
+		reportError(error);
+		res.status(503).json({ status: 'error', message: "The database can't be reached" });
+	} finally {
+		clearTimeout(timer);
+	}
 });
 
 app.use('/focus-records', focusRecordsRouter);
@@ -78,11 +97,15 @@ app.use('/users', usersRouter);
 app.use('/user-settings', settingsRouter);
 app.use('/delete', deleteRouter);
 app.use('/streaks', streaksRouter);
-app.use('/custom-images', customImagesRouter);
-app.use('/custom-image-folders', customImageFoldersRouter);
 
 app.get('/', (req, res) => {
 	res.send('Hello World!');
+});
+
+// Reports errors that no route caught. Express still answers them itself.
+app.use((error: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+	if (!error.status || error.status >= 500) reportError(error);
+	next(error);
 });
 
 // Only listen on a port if the script is run locally

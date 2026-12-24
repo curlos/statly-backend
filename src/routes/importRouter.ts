@@ -8,24 +8,14 @@ import { importProjectGroups } from '../utils/import/importProjectGroups.utils';
 import { importProjects } from '../utils/import/importProjects.utils';
 import { importTasks } from '../utils/import/importTasks.utils';
 import { importUserSettings } from '../utils/import/importUserSettings.utils';
-import { importCustomImages } from '../utils/import/importCustomImages.utils';
-import { importCustomImageFolders } from '../utils/import/importCustomImageFolders.utils';
 import { IFocusRecord } from '../models/FocusRecord';
 import { ITask } from '../models/TaskModel';
 import { IProject } from '../models/ProjectModel';
 import { IProjectGroup } from '../models/ProjectGroupModel';
 import { IUserSettings } from '../models/UserSettingsModel';
-import { ICustomImage } from '../models/CustomImageModel';
-import { ICustomImageFolder } from '../models/CustomImageFolderModel';
+import { reportError } from '../utils/errorReporting';
 
-type ImportableDocument =
-	| IFocusRecord
-	| ITask
-	| IProject
-	| IProjectGroup
-	| IUserSettings
-	| ICustomImage
-	| ICustomImageFolder;
+type ImportableDocument = IFocusRecord | ITask | IProject | IProjectGroup | IUserSettings;
 
 const router = express.Router();
 
@@ -94,8 +84,6 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 		const projects: IProject[] = [];
 		const projectGroups: IProjectGroup[] = [];
 		const userSettings: IUserSettings[] = [];
-		const customImages: ICustomImage[] = [];
-		const customImageFolders: ICustomImageFolder[] = [];
 
 		documents.forEach((doc, index) => {
 			try {
@@ -119,11 +107,8 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 					case 'userSettings':
 						userSettings.push(doc as IUserSettings);
 						break;
-					case 'customImage':
-						customImages.push(doc as ICustomImage);
-						break;
-					case 'customImageFolder':
-						customImageFolders.push(doc as ICustomImageFolder);
+					case 'removed':
+						// Older backups can still have these
 						break;
 					default:
 						parseErrors.push(
@@ -138,23 +123,14 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 		});
 
 		// Import each category in parallel
-		const [
-			focusRecordsResult,
-			tasksResult,
-			projectsResult,
-			projectGroupsResult,
-			userSettingsResult,
-			customImagesResult,
-			customImageFoldersResult,
-		] = await Promise.all([
-			importFocusRecords(focusRecords, userId),
-			importTasks(tasks, userId),
-			importProjects(projects, userId),
-			importProjectGroups(projectGroups, userId),
-			importUserSettings(userSettings, userId),
-			importCustomImages(customImages, userId),
-			importCustomImageFolders(customImageFolders, userId),
-		]);
+		const [focusRecordsResult, tasksResult, projectsResult, projectGroupsResult, userSettingsResult] =
+			await Promise.all([
+				importFocusRecords(focusRecords, userId),
+				importTasks(tasks, userId),
+				importProjects(projects, userId),
+				importProjectGroups(projectGroups, userId),
+				importUserSettings(userSettings, userId),
+			]);
 
 		// Combine results
 		const result: ImportResult = {
@@ -163,8 +139,6 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 			projects: projectsResult,
 			projectGroups: projectGroupsResult,
 			userSettings: userSettingsResult,
-			customImages: customImagesResult,
-			customImageFolders: customImageFoldersResult,
 		};
 
 		// Calculate totals
@@ -173,36 +147,28 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 			tasksResult.created +
 			projectsResult.created +
 			projectGroupsResult.created +
-			userSettingsResult.created +
-			customImagesResult.created +
-			customImageFoldersResult.created;
+			userSettingsResult.created;
 
 		const totalModified =
 			focusRecordsResult.modified +
 			tasksResult.modified +
 			projectsResult.modified +
 			projectGroupsResult.modified +
-			userSettingsResult.modified +
-			customImagesResult.modified +
-			customImageFoldersResult.modified;
+			userSettingsResult.modified;
 
 		const totalMatched =
 			focusRecordsResult.matched +
 			tasksResult.matched +
 			projectsResult.matched +
 			projectGroupsResult.matched +
-			userSettingsResult.matched +
-			customImagesResult.matched +
-			customImageFoldersResult.matched;
+			userSettingsResult.matched;
 
 		const totalFailed =
 			focusRecordsResult.failed +
 			tasksResult.failed +
 			projectsResult.failed +
 			projectGroupsResult.failed +
-			userSettingsResult.failed +
-			customImagesResult.failed +
-			customImageFoldersResult.failed;
+			userSettingsResult.failed;
 
 		// Combine all errors
 		const allErrors = [
@@ -212,8 +178,6 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 			...projectsResult.errors,
 			...projectGroupsResult.errors,
 			...userSettingsResult.errors,
-			...customImagesResult.errors,
-			...customImageFoldersResult.errors,
 		];
 
 		res.status(200).json({
@@ -227,6 +191,7 @@ router.post('/backup', verifyToken, upload.array('fileToImport'), async (req: Cu
 			errors: allErrors.length > 0 ? allErrors : undefined,
 		});
 	} catch (error) {
+		reportError(error);
 		res.status(500).json({
 			error: error instanceof Error ? error.message : 'An error occurred importing backup data.',
 		});

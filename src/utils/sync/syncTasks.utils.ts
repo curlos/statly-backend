@@ -194,7 +194,7 @@ export async function syncTickTickTasks(
 			'tasks.taskId': { $in: modifiedTaskIds },
 		})
 			.select('id tasks')
-			.lean()) as Array<{
+			.lean()) as unknown as Array<{
 			id: string;
 			tasks?: Array<{ taskId: string; projectId?: string; ancestorIds?: string[]; title?: string }>;
 		}>;
