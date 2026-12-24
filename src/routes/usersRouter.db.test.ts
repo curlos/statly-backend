@@ -157,6 +157,7 @@ describe('user accounts', () => {
 
 				const { body: settings } = await get('/user-settings', body.token);
 				assert.strictEqual(settings.theme.colorMode, savedAs);
+				assert.strictEqual(settings.theme.color, 'yellow-500');
 				const { rings } = settings.pages.focusHoursGoal;
 				assert.deepStrictEqual(
 					rings.map(({ name, color, isActive }: Record<string, unknown>) => ({ name, color, isActive })),

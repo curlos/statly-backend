@@ -154,7 +154,7 @@ router.post('/register', async (req, res) => {
 
 		const userSettings = new UserSettings({
 			userId: user._id,
-			theme: { colorMode: colorMode || 'dark' },
+			theme: { colorMode: colorMode || 'dark', color: 'yellow-500' },
 			habit: {
 				showInTimedSmartLists: true,
 			},
