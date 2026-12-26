@@ -50,6 +50,7 @@ beforeEach(async () => {
 	for (const name of ['users', 'tasks', 'user-settings']) {
 		await backup.collection(name).insertMany(await current.collection(name).find().toArray());
 	}
+	// Older backups still have this collection, which no longer exists
 	await backup.collection('jsondatas').insertOne({ name: 'medals', data: 1 });
 });
 afterEach(() => backup.dropDatabase());
@@ -70,7 +71,7 @@ describe('restoring a backup', () => {
 		assert.strictEqual(await current.collection('jsondatas').countDocuments(), 0);
 	});
 
-	test('several users, or everyone with the shared data', async () => {
+	test('several users, or everyone, without the old shared data', async () => {
 		await current.collection('tasks').deleteMany({});
 		await restore({ emails: ['ana@test.com', 'ben@test.com'] });
 		assert.strictEqual(await current.collection('tasks').countDocuments(), 4);
@@ -78,7 +79,7 @@ describe('restoring a backup', () => {
 		await current.collection('tasks').deleteMany({});
 		await restore({});
 		assert.strictEqual(await current.collection('tasks').countDocuments(), 4);
-		assert.strictEqual(await current.collection('jsondatas').countDocuments(), 1);
+		assert.strictEqual(await current.collection('jsondatas').countDocuments(), 0);
 	});
 
 	test('changed records are only counted, unless asked for', async () => {

@@ -29,8 +29,6 @@ const COLLECTIONS: Record<string, string[]> = {
 	customImageFolders: ['name'],
 	customImages: ['_id'],
 };
-// Belongs to nobody, so it's only restored along with everyone
-const SHARED_COLLECTION = 'jsondatas';
 const BATCH_SIZE = 1000;
 
 interface Options {
@@ -130,7 +128,6 @@ export const planRestore = async (backup: Db, current: Db, { emails, accounts }:
 			await compareCollection(backup, current, name, ['userId', ...fields], { userId: { $in: userIds } })
 		);
 	}
-	if (!emails) collections.push(await compareCollection(backup, current, SHARED_COLLECTION, ['name'], {}));
 
 	return {
 		collections,

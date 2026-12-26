@@ -1,25 +1,13 @@
 import express from 'express';
 import { Types } from 'mongoose';
 import { CustomRequest } from '../interfaces/CustomRequest';
-import { ownerOnly } from '../middleware/ownerOnly';
 import { verifyToken } from '../middleware/verifyToken';
 import ApiCallStatus from '../models/ApiCallStatusModel';
 import { ProjectTickTick, IProjectTickTick } from '../models/ProjectModel';
 import SyncMetadata from '../models/SyncMetadataModel';
-import {
-	syncTickTickFocusRecords,
-	syncBeFocusedFocusRecords,
-	syncForestFocusRecords,
-	syncTideFocusRecords,
-	syncSessionFocusRecords,
-} from '../utils/sync/syncFocusRecords.utils';
-import {
-	syncTickTickProjects,
-	syncTickTickProjectGroups,
-	syncTodoistProjects,
-	syncSessionProjects,
-} from '../utils/sync/syncProjects.utils';
-import { syncTickTickTasks, syncTodoistTasks } from '../utils/sync/syncTasks.utils';
+import { syncTickTickFocusRecords } from '../utils/sync/syncFocusRecords.utils';
+import { syncTickTickProjects, syncTickTickProjectGroups } from '../utils/sync/syncProjects.utils';
+import { syncTickTickTasks } from '../utils/sync/syncTasks.utils';
 import { withSyncLock } from '../utils/withSyncLock';
 import { reportError } from '../utils/errorReporting';
 
@@ -119,18 +107,6 @@ router.post('/ticktick/tasks-from-archived-projects', verifyToken, async (req: C
 	}
 });
 
-router.post('/todoist/tasks', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const result = await syncTodoistTasks(req.user!.userId);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing Todoist tasks.',
-		});
-	}
-});
-
 router.post(
 	'/ticktick/projects',
 	verifyToken,
@@ -150,30 +126,6 @@ router.post(
 		errorMessage: 'An error occurred syncing TickTick project groups.',
 	})
 );
-
-router.post('/todoist/projects', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const result = await syncTodoistProjects(req.user!.userId);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing Todoist projects.',
-		});
-	}
-});
-
-router.post('/session/projects', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const result = await syncSessionProjects(req.user!.userId);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing Session projects.',
-		});
-	}
-});
 
 router.post('/ticktick/all', verifyToken, async (req: CustomRequest, res) => {
 	const userId = req.user!.userId;
@@ -291,120 +243,6 @@ router.post(
 		},
 		errorMessage: 'An error occurred syncing TickTick focus records.',
 	})
-);
-
-router.post('/be-focused/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const userId = req.user!.userId;
-		// Get timezone from request body (defaults to UTC)
-		const timezone = req.body.timezone || 'UTC';
-		const result = await syncBeFocusedFocusRecords(userId, timezone);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing BeFocused focus records.',
-		});
-	}
-});
-
-router.post('/forest/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const userId = req.user!.userId;
-		// Get timezone from request body (defaults to UTC)
-		const timezone = req.body.timezone || 'UTC';
-		const result = await syncForestFocusRecords(userId, timezone);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing Forest focus records.',
-		});
-	}
-});
-
-router.post('/tide/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const userId = req.user!.userId;
-		// Get timezone from request body (defaults to UTC)
-		const timezone = req.body.timezone || 'UTC';
-		const result = await syncTideFocusRecords(userId, timezone);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing Tide focus records.',
-		});
-	}
-});
-
-router.post('/session/focus-records', verifyToken, ownerOnly, async (req: CustomRequest, res) => {
-	try {
-		const userId = req.user!.userId;
-		// Get timezone from request body (defaults to UTC)
-		const timezone = req.body.timezone || 'UTC';
-		const result = await syncSessionFocusRecords(userId, timezone);
-		res.status(200).json(result);
-	} catch (error) {
-		reportError(error);
-		res.status(500).json({
-			message: error instanceof Error ? error.message : 'An error occurred syncing Session focus records.',
-		});
-	}
-});
-
-router.post(
-	'/old-focus-apps/focus-records-tasks-and-projects',
-	verifyToken,
-	ownerOnly,
-	async (req: CustomRequest, res) => {
-		try {
-			const userId = req.user!.userId;
-			// Get timezone from request body (required)
-			const timezone = req.body.timezone;
-
-			if (!timezone) {
-				return res.status(400).json({
-					message: 'timezone is required',
-				});
-			}
-
-			// Run all old focus app sync operations in parallel, including Todoist tasks/projects and Session projects
-			const [
-				beFocusedResult,
-				forestResult,
-				tideResult,
-				sessionResult,
-				todoistTasksResult,
-				todoistProjectsResult,
-				sessionProjectsResult,
-			] = await Promise.all([
-				syncBeFocusedFocusRecords(userId, timezone),
-				syncForestFocusRecords(userId, timezone),
-				syncTideFocusRecords(userId, timezone),
-				syncSessionFocusRecords(userId, timezone),
-				syncTodoistTasks(userId),
-				syncTodoistProjects(userId),
-				syncSessionProjects(userId),
-			]);
-
-			res.status(200).json({
-				message: 'All old focus apps synced successfully',
-				beFocused: beFocusedResult,
-				forest: forestResult,
-				tide: tideResult,
-				session: sessionResult,
-				todoistTasks: todoistTasksResult,
-				todoistProjects: todoistProjectsResult,
-				sessionProjects: sessionProjectsResult,
-			});
-		} catch (error) {
-			reportError(error);
-			res.status(500).json({
-				message: error instanceof Error ? error.message : 'An error occurred syncing old focus apps.',
-			});
-		}
-	}
 );
 
 export default router;

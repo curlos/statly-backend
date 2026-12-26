@@ -1,7 +1,6 @@
 import { Types } from 'mongoose';
 import SyncMetadata from '../models/SyncMetadataModel';
 import UserSettings from '../models/UserSettingsModel';
-import { crossesMidnightInTimezone } from './timezone.utils';
 import { decrypt } from './encryption.utils';
 
 export const sortArrayByProperty = <T extends Record<string, unknown>>(
@@ -82,60 +81,6 @@ export function arrayToObjectByKey<T extends Record<string, unknown>>(
 	);
 }
 
-/**
- * Parses the string of TIDE app Focus Records. I had to manually take screenshots on my Mac and copy and paste that text into a file because the API wasn't giving me everything I needed. So, that big string I created in "MY_DATA.txt" needed to be parsed using this function. Keeping this function here historical purposes.
- * @param {String} input
- * @returns {Array<Object>}
- */
-export const parseTideFocusRecordsString = (input: string) => {
-	const lines = input.split('\n');
-	const records: Record<string, unknown>[] = [];
-	let current: Record<string, unknown> = {};
-
-	lines.forEach((line) => {
-		if (line.trim()) {
-			// Skip empty lines
-			if (line.includes('/')) {
-				// Checks for date line
-				current.startTime = line.trim();
-			} else if (line.includes('m') || line.includes('h')) {
-				// Checks for duration line
-				current.duration = line.trim();
-				records.push(current);
-				current = {};
-			} else {
-				// This should be the name line
-				current.name = line.trim();
-			}
-		}
-	});
-
-	return records;
-};
-
-// For the "BeFocused" app focus records and their "Start date" property which is not JS friendly with the "  at " portion of it.
-export const getBeFocusedFocusRecordsWithValidDate = <T extends Record<string, unknown>>(array: T[]) => {
-	return array.map((item) => {
-		// Check if 'Start date' exists in the object
-		if (item['Start date']) {
-			// Replace double spaces with a single space
-			let cleanedDate = (item['Start date'] as string).replace(/\s{2,}/g, ' ');
-
-			// Convert the cleaned date string into a more standard date string
-			// Assuming 'Oct 15 2021 at 4:11:32 PM' is the format after cleaning
-			cleanedDate = cleanedDate.replace(' at ', ' ');
-
-			// Create a new Date object from the cleaned date string
-			const dateObject = new Date(cleanedDate);
-
-			// Convert the Date object to an ISO string or any preferred format
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			(item as any)['Start date'] = dateObject.toISOString();
-		}
-		return item;
-	});
-};
-
 // Helper function to get or create sync metadata
 export async function getOrCreateSyncMetadata(userId: Types.ObjectId, syncType: string) {
 	// Use findOne first to avoid creating unnecessary documents
@@ -190,31 +135,4 @@ export async function handleTickTickApiCall<T>(apiCall: () => Promise<T>): Promi
 		// Fallback to original error
 		throw error;
 	}
-}
-
-/**
- * Helper function to check if a record crosses midnight with caching
- * @param startTime - Start time of the record
- * @param endTime - End time of the record
- * @param timezone - User's timezone
- * @param cache - Map to cache results
- * @returns boolean indicating if record crosses midnight
- */
-export function getCachedCrossesMidnight(
-	startTime: Date,
-	endTime: Date,
-	timezone: string,
-	cache: Map<string, boolean>
-): boolean {
-	const startDay = Math.floor(startTime.getTime() / 86400000);
-	const endDay = Math.floor(endTime.getTime() / 86400000);
-	const dateKey = `${timezone}_${startDay}_${endDay}`;
-
-	let crossesMidnight = cache.get(dateKey);
-	if (crossesMidnight === undefined) {
-		crossesMidnight = crossesMidnightInTimezone(startTime, endTime, timezone);
-		cache.set(dateKey, crossesMidnight);
-	}
-
-	return crossesMidnight;
 }

@@ -4,12 +4,10 @@ import { sortArrayByProperty, arrayToObjectByKey, handleTickTickApiCall } from '
 import FocusRecordTickTick from '../models/FocusRecord';
 import Task from '../models/TaskModel';
 import { buildAncestorData } from './task.utils';
-import { getJsonData } from './mongoose.utils';
 import { PipelineStage } from 'mongoose';
-import { SessionRecordRaw, BeFocusedRecordRaw, ForestRecordRaw, TideRecordRaw } from '../types/externalApis';
 import { parseDateInTimezone } from './timezone.utils';
 
-// new Date(2705792451783) = September 28, 2055. This is to make sure all my tasks are fetched properly. I doubt I'll have to worry about this expiring since I'll be long past TickTick and humans coding anything will be a thing of the past by then with GPT-20 out by then.
+// September 28, 2055: far enough ahead to include every focus record
 const farAwayDateInMs = 2705792451783;
 
 export const fetchTickTickFocusRecords = async (cookie: string, userId: Types.ObjectId) => {
@@ -275,46 +273,6 @@ export const addAncestorAndCompletedTasks = async (focusRecords: FocusRecordWith
 	});
 
 	return { focusRecordsWithCompletedTasks, ancestorTasksById };
-};
-
-// Helper function to fetch session app focus records with no breaks
-export const fetchSessionFocusRecordsWithNoBreaks = async (): Promise<SessionRecordRaw[]> => {
-	const sessionAppFocusData = (await getJsonData('session-app-data')) as SessionRecordRaw[];
-
-	const focusRecordsWithNoBreaks = sessionAppFocusData.filter((focusRecord) => focusRecord['type'] === 'fullFocus');
-
-	return focusRecordsWithNoBreaks;
-};
-
-// Helper function to fetch be-focused app focus records
-export const fetchBeFocusedAppFocusRecords = async (): Promise<BeFocusedRecordRaw[]> => {
-	const beFocusedAppFocusData = (await getJsonData('be-focused-app-data')) as BeFocusedRecordRaw[];
-	return beFocusedAppFocusData;
-};
-
-// Helper function to fetch forest app focus records with optional date filter
-export const fetchForestAppFocusRecords = async (beforeSessionApp?: boolean): Promise<ForestRecordRaw[]> => {
-	const forestAppFocusData = (await getJsonData('forest-app-data')) as ForestRecordRaw[];
-
-	if (beforeSessionApp) {
-		const cutoffDate = new Date('April 14, 2021');
-
-		const filteredData = forestAppFocusData.filter((item) => {
-			const itemStartDate = new Date(item['Start Time'] as string);
-			// Return true if the item's start date is before the cutoff date
-			return itemStartDate < cutoffDate;
-		});
-
-		return filteredData;
-	}
-
-	return forestAppFocusData;
-};
-
-// Helper function to fetch tide app focus records
-export const fetchTideAppFocusRecords = async (): Promise<TideRecordRaw[]> => {
-	const tideAppFocusData = (await getJsonData('tide-ios-app-focus-records')) as TideRecordRaw[];
-	return tideAppFocusData;
 };
 
 // ============================================================================

@@ -1,9 +1,8 @@
 import { Types } from 'mongoose';
 import { FocusRecordTickTick } from '../../models/FocusRecord';
-import { TaskTickTick, TaskTodoist } from '../../models/TaskModel';
+import { TaskTickTick } from '../../models/TaskModel';
 import { getOrCreateSyncMetadata, getTickTickCookie } from '../helpers.utils';
 import { fetchAllTickTickTasks } from '../ticktick.utils';
-import { getAllTodoistTasks } from '../task.utils';
 import { TickTickTaskRaw } from '../../types/externalApis';
 import { executeBatchedBulkWrite } from '../bulkWrite.utils';
 
@@ -258,103 +257,5 @@ export async function syncTickTickTasks(
 					matchedCount: focusRecordResult.matchedCount,
 				}
 			: null,
-	};
-}
-
-export async function syncTodoistTasks(userId: Types.ObjectId) {
-	// Get or create sync metadata for todoist tasks
-	const syncMetadata = await getOrCreateSyncMetadata(userId, 'todoistTasks');
-
-	const allTasks = await getAllTodoistTasks();
-
-	// Step 1: Build tasksById map for quick parent lookups
-	const tasksById: Record<string, Record<string, unknown>> = {};
-	allTasks.forEach((task) => {
-		const taskId = (task.v2_id as string | undefined) || (task.id as string);
-		tasksById[taskId] = task;
-	});
-
-	// Step 2: Build ancestor data with caching
-	const ancestorCache: Record<string, string[]> = {};
-
-	const buildAncestorChain = (taskId: string, parentId: string | undefined): string[] => {
-		// Include the task itself in its ancestor chain
-		if (!parentId) {
-			return [taskId];
-		}
-
-		// Check cache first (reuse for siblings with same parent)
-		if (ancestorCache[parentId]) {
-			return [taskId, ...ancestorCache[parentId]];
-		}
-
-		// Walk up the parent chain
-		const chain = [taskId];
-		let currentParentId: string | undefined = parentId;
-
-		while (currentParentId && tasksById[currentParentId]) {
-			chain.push(currentParentId);
-			currentParentId =
-				(tasksById[currentParentId].v2_parent_id as string | undefined) ||
-				(tasksById[currentParentId].parent_id as string | undefined);
-		}
-
-		// Cache the chain for this parent (excluding the task itself)
-		ancestorCache[parentId] = chain.slice(1);
-
-		return chain;
-	};
-
-	const bulkOps = [];
-
-	for (const task of allTasks) {
-		// Build ancestor data
-		const taskId = (task.v2_id as string | undefined) || (task.id as string);
-		const parentId = (task.v2_parent_id as string | undefined) || (task.parent_id as string | undefined);
-		const ancestorIds = buildAncestorChain(taskId, parentId);
-		const ancestorSet: Record<string, boolean> = {};
-		ancestorIds.forEach((id: string) => {
-			ancestorSet[id] = true;
-		});
-
-		// Normalize the Todoist task to match our schema
-		// Remove _id to prevent duplicate key errors on upsert
-		const { _id, ...taskWithoutMongoDbId } = task as Record<string, unknown> & { _id?: unknown };
-		const normalizedTask = {
-			...taskWithoutMongoDbId,
-			userId,
-			id: taskId,
-			title: (task.content as string | undefined) || (task.title as string | undefined) || '',
-			description: (task.description as string | undefined) || '',
-			projectId: (task.v2_project_id as string | undefined) || (task.project_id as string | undefined),
-			parentId: parentId,
-			completedTime: task.completed_at ? new Date(task.completed_at as string) : null,
-			ancestorIds,
-			ancestorSet,
-		};
-
-		// Add upsert operation to bulk array
-		bulkOps.push({
-			updateOne: {
-				filter: { id: taskId, userId },
-				update: { $set: normalizedTask },
-				upsert: true,
-			},
-		});
-	}
-
-	const result = await executeBatchedBulkWrite(bulkOps, TaskTodoist);
-
-	// Update sync metadata with current time
-	syncMetadata.lastSyncTime = new Date();
-	await syncMetadata.save();
-
-	return {
-		message: 'Todoist tasks synced successfully',
-		upsertedCount: result.upsertedCount,
-		modifiedCount: result.modifiedCount,
-		matchedCount: result.matchedCount,
-		totalOperations: bulkOps.length,
-		lastSyncTime: syncMetadata.lastSyncTime,
 	};
 }

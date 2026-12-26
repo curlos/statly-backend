@@ -134,6 +134,22 @@ describe('every route of the app', () => {
 		}
 	});
 
+	test('no longer include the ones that synced the old apps', async () => {
+		const { token } = await createUser();
+		for (const path of [
+			'/sync/todoist/tasks',
+			'/sync/todoist/projects',
+			'/sync/session/projects',
+			'/sync/session/focus-records',
+			'/sync/be-focused/focus-records',
+			'/sync/forest/focus-records',
+			'/sync/tide/focus-records',
+			'/sync/old-focus-apps/focus-records-tasks-and-projects',
+		]) {
+			assert.strictEqual((await call('POST', path, { token })).status, 404, path);
+		}
+	});
+
 	test('refuse a token that has no real user id in it, except the public ones', async () => {
 		await assertAllAnswer(privateRoutes, tokenFor('not-an-id'), 401);
 	});
@@ -142,23 +158,5 @@ describe('every route of the app', () => {
 		const { _id } = await createUser({ isDemo: true });
 		const writes = privateRoutes.filter(({ method }) => method !== 'GET');
 		await assertAllAnswer(writes, guestTokenFor(_id), 403, 'Not available in guest mode');
-	});
-
-	test("only let the owner's account sync the old apps", async (t) => {
-		const owner = await createUser();
-		const previousOwner = process.env.OWNER_USER_ID;
-		process.env.OWNER_USER_ID = owner._id.toString();
-		t.after(() => {
-			if (previousOwner === undefined) delete process.env.OWNER_USER_ID;
-			else process.env.OWNER_USER_ID = previousOwner;
-		});
-		const { token } = await createUser();
-		// Every app other than TickTick is an old one
-		const oldAppSyncs = privateRoutes.filter(
-			({ method, url }) => method !== 'GET' && url.startsWith('/sync/') && !url.startsWith('/sync/ticktick/')
-		);
-
-		await assertAllAnswer(oldAppSyncs, token, 403, 'Not available for this account');
-		await assertAllAnswer(oldAppSyncs, owner.token, SYNC_WOULD_RUN);
 	});
 });

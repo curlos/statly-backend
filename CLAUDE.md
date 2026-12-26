@@ -5,7 +5,7 @@ The API for Statly, an analytics app for your completed tasks and focus sessions
 - `src/routes/`: the endpoints; `src/controllers/` and `src/services/`: their logic
 - `src/models/`: the Mongoose models. Every record belongs to a user: always filter by `userId`
 - `src/utils/sync/`: syncing from other apps; `src/utils/import/`: importing backups
-- `src/middleware/`: login check, owner-only routes, uploads
+- `src/middleware/`: login check, uploads
 
 Commands: `npm run dev:local` (port 8888, local MongoDB), `npm run check` (Prettier, ESLint, types), `npm test` (Node's test runner; one file: `npm test -- <file>`), `npm run build`. Tests end in `.test.ts`, or `.db.test.ts` when they need a database: they start their own temporary MongoDB.
 
